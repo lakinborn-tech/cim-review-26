@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CIM Factory Floor — Fall Final 2026 Review Game</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js for synthesized industrial game audio (no external audio URLs) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-dark: #0b1120;
+      --panel-bg: #111827;
+      --panel-border: #1f2937;
+      --amber: #f59e0b;
+      --cyan: #06b6d4;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.08) 0%, transparent 45%),
+        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+      color: #f3f4f6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Hazard stripe accent bar */
+    .hazard-stripe {
+      background: repeating-linear-gradient(
+        -45deg,
+        #f59e0b,
+        #f59e0b 10px,
+        #111827 10px,
+        #111827 20px
+      );
+    }
+
+    /* Animated conveyor belt track */
+    .conveyor-track {
+      background: repeating-linear-gradient(
+        90deg,
+        #1e293b 0px,
+        #1e293b 14px,
+        #334155 14px,
+        #334155 20px
+      );
+      background-size: 20px 100%;
+      animation: moveBelt 1.2s linear infinite;
+    }
+
+    @keyframes moveBelt {
+      0% { background-position: 0 0; }
+      100% { background-position: 20px 0; }
+    }
+
+    /* Industrial glowing buttons */
+    .btn-industrial {
+      transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+    .btn-industrial:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .btn-industrial:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+    }
+
+    /* Card entry animation */
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-card {
+      animation: slideUpFade 0.28s ease-out forwards;
+    }
+
+    /* Shake animation for wrong answer */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    /* Pulse glow for streak */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 16px 3px rgba(245, 158, 11, 0.35); }
+    }
+    .streak-glow {
+      animation: pulseGlow 1.8s infinite;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Top Hazard Accent -->
+  <div class="hazard-stripe h-1.5 w-full"></div>
+
+  <!-- Top Navigation / HUD Bar -->
+  <header class="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand / Home Button -->
+      <button id="btn-home" onclick="confirmReturnHome()" class="flex items-center gap-2.5 text-left group focus:outline-none">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
+          <!-- Gear SVG Icon -->
+          <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </div>
+        <div>
+          <div class="text-xs font-mono-tech uppercase tracking-widest text-amber-400 font-bold">CIM Fall Final 2026</div>
+          <div class="text-sm sm:text-base font-extrabold text-white leading-tight">Factory Floor Review</div>
+        </div>
+      </button>
+
+      <!-- Live HUD Stats (visible during gameplay) -->
+      <div id="hud-stats" class="hidden flex items-center gap-2 sm:gap-4">
+        <div id="hud-timer-box" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 font-mono-tech font-bold text-sm">
+          <span>⏱</span>
+          <span id="hud-timer">60s</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700">
+          <span class="text-xs text-slate-400 uppercase font-semibold hidden sm:inline">Score</span>
+          <span id="hud-score" class="font-mono-tech font-extrabold text-cyan-400 text-sm sm:text-base">0</span>
+        </div>
+        <div id="hud-streak-box" class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700">
+          <span class="text-amber-400">🔥</span>
+          <span id="hud-streak" class="font-mono-tech font-extrabold text-amber-400 text-sm sm:text-base">0</span>
+        </div>
+      </div>
+
+      <!-- Utility Controls -->
+      <div class="flex items-center gap-2">
+        <button id="btn-ref-sheet" onclick="toggleRefModal(true)" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-cyan-300 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Spec Sheet
+        </button>
+        <button id="btn-sound" onclick="toggleSound()" title="Toggle Sound Effects" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
+          <span id="sound-icon">🔊</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ==================== SCREEN 1: HOME / LOBBY ==================== -->
+    <section id="screen-home" class="animate-card space-y-6">
+      <!-- Hero Banner -->
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 border border-slate-700/80 p-6 sm:p-8 shadow-2xl">
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div class="space-y-3 max-w-2xl">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono-tech font-bold uppercase tracking-wider">
+              <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+              24 Exam Questions Loaded
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white">
+              Master the <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500">CIM Fall Final</span>
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              Step onto the automated factory floor! Practice sensor specs, Bill of Materials (BOM) costing, open vs. closed-loop control, PLC Boolean logic, and manufacturing history before exam day.
+            </p>
+          </div>
+          <!-- Animated Factory Graphic -->
+          <div class="flex-shrink-0 flex flex-col items-center justify-center bg-slate-950/70 border border-slate-800 rounded-2xl p-4 w-full md:w-56">
+            <svg class="w-24 h-24 text-amber-400" viewBox="0 0 120 120" fill="none">
+              <!-- Robot Arm Base -->
+              <rect x="20" y="92" width="80" height="14" rx="4" fill="#334155" stroke="#64748b" stroke-width="2"/>
+              <!-- Arm Lower -->
+              <path d="M40 92 L58 55" stroke="#f59e0b" stroke-width="10" stroke-linecap="round"/>
+              <!-- Arm Upper -->
+              <path d="M58 55 L88 42" stroke="#06b6d4" stroke-width="8" stroke-linecap="round"/>
+              <!-- Joints -->
+              <circle cx="40" cy="92" r="7" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/>
+              <circle cx="58" cy="55" r="7" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/>
+              <circle cx="88" cy="42" r="5" fill="#1e293b" stroke="#06b6d4" stroke-width="3"/>
+              <!-- Gripper -->
+              <path d="M92 38 L104 32 M92 46 L104 52" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round"/>
+              <!-- Spark -->
+              <circle cx="106" cy="42" r="3" fill="#10b981"/>
+            </svg>
+            <div class="text-xs font-mono-tech text-slate-400 mt-1">HIGH SCORE: <span id="home-highscore" class="text-amber-400 font-bold">0</span></div>
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="relative z-10 mt-6 pt-6 border-t border-slate-800 flex flex-wrap gap-3">
+          <button onclick="startGame('full')" class="btn-industrial flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-extrabold text-base">
+            <span>🚀</span> Start Full Shift (All 24)
+          </button>
+          <button onclick="startGame('speed')" class="btn-industrial flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-extrabold text-base">
+            <span>⚡</span> 60s Speed Run
+          </button>
+          <button onclick="toggleRefModal(true)" class="btn-industrial flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm">
+            <span>📋</span> View Design Specs & Costs
+          </button>
+        </div>
+      </div>
+
+      <!-- Practice by Station Grid -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-mono-tech uppercase tracking-widest text-slate-400 font-bold">Or Practice by Factory Station</h2>
+          <span class="text-xs text-slate-500">Targeted review</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Station 1 -->
+          <button onclick="startGame('station1')" class="text-left group rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-cyan-500/50 p-5 transition-all shadow-lg">
+            <div class="flex items-start justify-between">
+              <span class="px-2.5 py-1 rounded-md bg-cyan-500/15 text-cyan-400 font-mono-tech text-xs font-bold">STATION 01</span>
+              <span class="text-xs font-mono-tech text-slate-400">4 Questions (Q1–Q4)</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white mt-3 group-hover:text-cyan-300 transition">Autonomous Vehicle &amp; Costs</h3>
+            <p class="text-xs text-slate-400 mt-1">Sensor matching, BOM cost math, variable vs. fixed costs, open &amp; closed loops.</p>
+          </button>
+
+          <!-- Station 2 -->
+          <button onclick="startGame('station2')" class="text-left group rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/50 p-5 transition-all shadow-lg">
+            <div class="flex items-start justify-between">
+              <span class="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-400 font-mono-tech text-xs font-bold">STATION 02</span>
+              <span class="text-xs font-mono-tech text-slate-400">5 Questions (Q5–Q9)</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white mt-3 group-hover:text-emerald-300 transition">PLC &amp; Boolean Logic</h3>
+            <p class="text-xs text-slate-400 mt-1">Evaluate equality, inequality, and relational operators (<code class="text-emerald-300">==, !=, &lt;=, &gt;=, &lt;</code>).</p>
+          </button>
+
+          <!-- Station 3 -->
+          <button onclick="startGame('station3')" class="text-left group rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-amber-500/50 p-5 transition-all shadow-lg">
+            <div class="flex items-start justify-between">
+              <span class="px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-400 font-mono-tech text-xs font-bold">STATION 03</span>
+              <span class="text-xs font-mono-tech text-slate-400">7 Questions (Q10–Q16)</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white mt-3 group-hover:text-amber-300 transition">Manufacturing Timeline &amp; Pioneers</h3>
+            <p class="text-xs text-slate-400 mt-1">Interactive timeline (Artisans, Assembly Line, JIT/Lean, Six Sigma) &amp; Ford, Toyoda, Whitney.</p>
+          </button>
+
+          <!-- Station 4 -->
+          <button onclick="startGame('station4')" class="text-left group rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 hover:border-purple-500/50 p-5 transition-all shadow-lg">
+            <div class="flex items-start justify-between">
+              <span class="px-2.5 py-1 rounded-md bg-purple-500/15 text-purple-400 font-mono-tech text-xs font-bold">STATION 04</span>
+              <span class="text-xs font-mono-tech text-slate-400">8 Questions (Q17–Q24)</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white mt-3 group-hover:text-purple-300 transition">Modern Systems &amp; Enterprise</h3>
+            <p class="text-xs text-slate-400 mt-1">Manufacturing methods, Enterprise Wheel, FMS/CIM, Lean, and historical milestones.</p>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 2: GAMEPLAY ==================== -->
+    <section id="screen-game" class="hidden space-y-5">
+      <!-- Conveyor Belt Progress Bar -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 shadow-lg">
+        <div class="flex items-center justify-between text-xs font-mono-tech mb-2">
+          <span id="game-station-label" class="text-amber-400 font-bold uppercase tracking-wider">STATION 01</span>
+          <span id="game-progress-text" class="text-slate-300 font-bold">Question 1 of 24</span>
+        </div>
+        <div class="relative h-6 rounded-full bg-slate-950 border border-slate-800 overflow-hidden flex items-center">
+          <div id="conveyor-fill" class="h-full bg-gradient-to-r from-cyan-600 via-cyan-400 to-amber-400 transition-all duration-500 rounded-full" style="width: 4%;"></div>
+          <!-- Moving Autonomous Vehicle Marker -->
+          <div id="conveyor-bot" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 transition-all duration-500 text-base select-none" style="left: 4%;">🤖</div>
+        </div>
+        <div class="conveyor-track h-1.5 rounded-b-full mt-1 opacity-75"></div>
+      </div>
+
+      <!-- Question Card -->
+      <div id="question-card" class="animate-card rounded-2xl bg-slate-900/95 border border-slate-700/80 p-5 sm:p-7 shadow-2xl space-y-5">
+        <!-- Question Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="q-badge-num" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech text-xs font-bold text-slate-300">Q1</span>
+            <span id="q-badge-type" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/30 font-mono-tech text-xs font-bold text-cyan-300 uppercase">Matching</span>
+          </div>
+          <button id="btn-inline-spec" onclick="toggleRefModal(true)" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold transition">
+            📋 Open Vehicle Specs &amp; Cost Table
+          </button>
+        </div>
+
+        <!-- Question Prompt -->
+        <div id="q-prompt-area" class="space-y-3">
+          <h2 id="q-title" class="text-lg sm:text-xl font-bold text-white leading-snug"></h2>
+          <div id="q-visual" class="hidden"></div>
+        </div>
+
+        <!-- Interactive Answer Zone -->
+        <div id="q-interactive-area" class="space-y-3"></div>
+
+        <!-- Feedback Banner (hidden until submitted) -->
+        <div id="feedback-box" class="hidden rounded-xl p-4 border text-sm leading-relaxed">
+          <div class="flex items-start gap-3">
+            <div id="feedback-icon" class="text-2xl leading-none mt-0.5"></div>
+            <div class="space-y-1 flex-1">
+              <div id="feedback-title" class="font-extrabold text-base"></div>
+              <p id="feedback-explain" class="text-slate-200"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Footer -->
+        <div class="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800">
+          <button onclick="confirmReturnHome()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold transition">
+            ← Exit Shift
+          </button>
+          <div class="flex items-center gap-3 ml-auto">
+            <button id="btn-submit" onclick="submitCurrentQuestion()" class="btn-industrial hidden px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-extrabold text-sm sm:text-base">
+              Check Answer ✓
+            </button>
+            <button id="btn-next" onclick="nextQuestion()" class="btn-industrial hidden px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-extrabold text-sm sm:text-base">
+              Next Station →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: END-OF-SHIFT REPORT ==================== -->
+    <section id="screen-results" class="hidden animate-card space-y-6">
+      <div class="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 border border-slate-700 p-6 sm:p-8 text-center shadow-2xl space-y-5">
+        <div id="result-badge" class="text-5xl sm:text-6xl">🏆</div>
+        <div class="space-y-1">
+          <div class="text-xs font-mono-tech uppercase tracking-widest text-amber-400 font-bold">Quality Control Report</div>
+          <h2 id="result-headline" class="text-2xl sm:text-3xl font-black text-white">Shift Complete!</h2>
+          <p id="result-subtext" class="text-slate-400 text-sm sm:text-base"></p>
+        </div>
+
+        <!-- KPI Stats Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400 uppercase font-semibold">Accuracy</div>
+            <div id="res-accuracy" class="text-2xl font-mono-tech font-black text-emerald-400 mt-1">0%</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400 uppercase font-semibold">Correct</div>
+            <div id="res-correct" class="text-2xl font-mono-tech font-black text-white mt-1">0/0</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400 uppercase font-semibold">Total Score</div>
+            <div id="res-score" class="text-2xl font-mono-tech font-black text-cyan-400 mt-1">0</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4">
+            <div class="text-xs text-slate-400 uppercase font-semibold">Best Streak</div>
+            <div id="res-streak" class="text-2xl font-mono-tech font-black text-amber-400 mt-1">0</div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-4">
+          <button id="btn-retry-missed" onclick="retryMissedQuestions()" class="btn-industrial hidden px-6 py-3 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-extrabold text-sm sm:text-base">
+            🔧 Retry Missed Questions (<span id="missed-count">0</span>)
+          </button>
+          <button onclick="startGame(currentMode)" class="btn-industrial px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-extrabold text-sm sm:text-base">
+            🔄 Play Again
+          </button>
+          <button onclick="goHome()" class="btn-industrial px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-sm sm:text-base">
+            🏭 Back to Factory Lobby
+          </button>
+        </div>
+      </div>
+
+      <!-- Question-by-Question Review Log -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-5 sm:p-6 space-y-4">
+        <h3 class="text-sm font-mono-tech uppercase tracking-widest text-slate-400 font-bold">Shift Inspection Log</h3>
+        <div id="results-log" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL: VEHICLE SPECS & UNIT COST SHEET ==================== -->
+  <div id="ref-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-card">
+      <div class="sticky top-0 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-5 py-4 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-mono-tech text-amber-400 font-bold uppercase">Engineering Reference Sheet</div>
+          <h3 class="text-lg font-extrabold text-white">Autonomous Vehicle Designs &amp; Unit Costs</h3>
+        </div>
+        <button onclick="toggleRefModal(false)" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-5">
+        <p class="text-xs sm:text-sm text-slate-300">
+          All three autonomous vehicle designs share the same vehicle base, but each has unique sensor and programming specifications:
+        </p>
+        <!-- 3 Design Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl bg-slate-950/80 border border-cyan-500/30 p-4">
+            <div class="font-mono-tech text-xs font-bold text-cyan-400 uppercase mb-2">Design 1 Specs</div>
+            <ul class="text-sm text-slate-200 space-y-1 list-disc list-inside">
+              <li>1 flashlight</li>
+              <li>2 light sensors</li>
+              <li>3 limit switches</li>
+            </ul>
+          </div>
+          <div class="rounded-xl bg-slate-950/80 border border-amber-500/30 p-4">
+            <div class="font-mono-tech text-xs font-bold text-amber-400 uppercase mb-2">Design 2 Specs</div>
+            <ul class="text-sm text-slate-200 space-y-1 list-disc list-inside">
+              <li>1 line tracker</li>
+              <li>1 ultrasonic range finder</li>
+              <li>1 optical shaft encoder</li>
+              <li>1 bump switch</li>
+            </ul>
+          </div>
+          <div class="rounded-xl bg-slate-950/80 border border-emerald-500/30 p-4">
+            <div class="font-mono-tech text-xs font-bold text-emerald-400 uppercase mb-2">Design 3 Specs</div>
+            <ul class="text-sm text-slate-200 space-y-1 list-disc list-inside">
+              <li>1 potentiometer</li>
+              <li>2 bump switches</li>
+              <li>1 limit switch</li>
+              <li>1 light sensor</li>
+              <li>1 flashlight</li>
+            </ul>
+          </div>
+        </div>
+        <!-- Unit Cost Spreadsheet -->
+        <div class="rounded-xl overflow-hidden border border-slate-800">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-800 text-slate-300 font-mono-tech text-xs uppercase">
+              <tr>
+                <th class="px-4 py-2.5">Sensor / Component</th>
+                <th class="px-4 py-2.5 text-right">Unit Cost</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800 bg-slate-950/60 font-mono-tech">
+              <tr><td class="px-4 py-2 text-slate-200 font-sans">Light sensor</td><td class="px-4 py-2 text-right text-emerald-400 font-bold">$10.00</td></tr>
+              <tr><td class="px-4 py-2 text-slate-200 font-sans">Bump switch</td><td class="px-4 py-2 text-right text-emerald-400 font-bold">$6.50</td></tr>
+              <tr><td class="px-4 py-2 text-slate-200 font-sans">Limit switch</td><td class="px-4 py-2 text-right text-emerald-400 font-bold">$6.50</td></tr>
+              <tr><td class="px-4 py-2 text-slate-200 font-sans">Line tracker</td><td class="px-4 py-2 text-right text-emerald-400 font-bold">$13.25</td></tr>
+              <tr><td class="px-4 py-2 text-slate-200 font-sans">Optical shaft encoder</td><td class="px-4 py-2 text-right text-emerald-400 font-bold">$10.00</td></tr>
+              <tr><td class="px-4 py-2 text-slate-200 font-sans">Potentiometer</td><td class="px-4 py-2 text-right text-emerald-400 font-bold">$6.50</td></tr>
+              <tr><td class="px-4 py-2 text-slate-200 font-sans">Ultrasonic range finder</td><td class="px-4 py-2 text-right text-emerald-400 font-bold">$30.00</td></tr>
+              <tr><td class="px-4 py-2 text-slate-200 font-sans">Flashlight</td><td class="px-4 py-2 text-right text-emerald-400 font-bold">$13.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EXIT CONFIRMATION (Replaces confirm()) ==================== -->
+  <div id="exit-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-card">
+      <h3 class="text-lg font-extrabold text-white">Return to Factory Lobby?</h3>
+      <p class="text-sm text-slate-300">Your current shift progress will be reset. Are you sure you want to exit?</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeExitModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold">Keep Playing</button>
+        <button onclick="goHome()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold">Exit Shift</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification (Replaces alert()) -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm shadow-2xl"></div>
+
+  <script>
+    /* =========================================================================
+       AUDIO ENGINE (Tone.js Synthesized Effects — No External URLs)
+    ========================================================================= */
+    let soundEnabled = true;
+    let synth = null;
+
+    function initAudio() {
+      try {
+        if (!synth && typeof Tone !== 'undefined') {
+          synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.2 }
+          }).toDestination();
+          synth.volume.value = -10;
+        }
+        if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
+          Tone.start();
+        }
+      } catch (e) {
+        // Audio gracefully disabled if browser blocks context
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        if (!synth) return;
+        const now = Tone.now();
+        if (type === 'correct') {
+          synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+          synth.triggerAttackRelease('C6', '8n', now + 0.09);
+        } else if (type === 'wrong') {
+          synth.triggerAttackRelease(['F3', 'E3'], '8n', now);
+        } else if (type === 'click') {
+          synth.triggerAttackRelease('A4', '32n', now);
+        } else if (type === 'finish') {
+          synth.triggerAttackRelease('C5', '16n', now);
+          synth.triggerAttackRelease('E5', '16n', now + 0.1);
+          synth.triggerAttackRelease('G5', '16n', now + 0.2);
+          synth.triggerAttackRelease(['C6', 'E6'], '4n', now + 0.3);
+        }
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) playSound('click');
+    }
+
+    /* =========================================================================
+       TIMELINE SVG GENERATOR (For Questions 10–13)
+    ========================================================================= */
+    function getTimelineSVG() {
+      return `
+        <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-4 overflow-x-auto">
+          <div class="text-xs font-mono-tech text-slate-400 uppercase mb-2 text-center">Manufacturing History Timeline (Time Frames A – D)</div>
+          <svg viewBox="0 0 680 120" class="w-full min-w-[460px] h-auto" xmlns="http://www.w3.org/2000/svg">
+            <!-- Base Line -->
+            <line x1="30" y1="75" x2="650" y2="75" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+
+            <!-- Bracket A (Before 1893) -->
+            <rect x="30" y="22" width="85" height="32" rx="8" fill="#0e7490" fill-opacity="0.25" stroke="#06b6d4" stroke-width="2"/>
+            <text x="72" y="43" text-anchor="middle" fill="#67e8f9" font-family="JetBrains Mono, monospace" font-weight="800" font-size="16">A</text>
+            <line x1="72" y1="54" x2="72" y2="75" stroke="#06b6d4" stroke-width="2" stroke-dasharray="3,3"/>
+
+            <!-- Bracket B (1905 - 1917) -->
+            <rect x="145" y="22" width="115" height="32" rx="8" fill="#b45309" fill-opacity="0.25" stroke="#f59e0b" stroke-width="2"/>
+            <text x="202" y="43" text-anchor="middle" fill="#fcd34d" font-family="JetBrains Mono, monospace" font-weight="800" font-size="16">B</text>
+            <line x1="202" y1="54" x2="202" y2="75" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3,3"/>
+
+            <!-- Bracket C (1932 - 1955) -->
+            <rect x="305" y="22" width="140" height="32" rx="8" fill="#047857" fill-opacity="0.25" stroke="#10b981" stroke-width="2"/>
+            <text x="375" y="43" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-weight="800" font-size="16">C</text>
+            <line x1="375" y1="54" x2="375" y2="75" stroke="#10b981" stroke-width="2" stroke-dasharray="3,3"/>
+
+            <!-- Bracket D (1983 - 1989) -->
+            <rect x="515" y="22" width="125" height="32" rx="8" fill="#7e22ce" fill-opacity="0.25" stroke="#a855f7" stroke-width="2"/>
+            <text x="577" y="43" text-anchor="middle" fill="#d8b4fe" font-family="JetBrains Mono, monospace" font-weight="800" font-size="16">D</text>
+            <line x1="577" y1="54" x2="577" y2="75" stroke="#a855f7" stroke-width="2" stroke-dasharray="3,3"/>
+
+            <!-- Year Ticks & Labels -->
+            ${[
+              {x: 115, y: '1893'},
+              {x: 165, y: '1905'},
+              {x: 240, y: '1917'},
+              {x: 315, y: '1932'},
+              {x: 435, y: '1955'},
+              {x: 530, y: '1983'},
+              {x: 625, y: '1989'}
+            ].map(t => `
+              <circle cx="${t.x}" cy="75" r="5" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+              <text x="${t.x}" y="102" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12">${t.y}</text>
+            `).join('')}
+          </svg>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       COMPLETE 24-QUESTION CIM FALL FINAL 2026 BANK
+    ========================================================================= */
+    const QUESTIONS = [
+      // ---------------- STATION 1: AUTONOMOUS VEHICLE & COSTS (Q1–Q4) ----------------
+      {
+        id: 1,
+        station: 'station1',
+        stationName: 'Station 01: Autonomous Vehicle & Costs',
+        type: 'matching',
+        showSpecBtn: true,
+        prompt: 'During peer review of the autonomous vehicle designs, match each sensor to its correct function.',
+        pairs: [
+          { left: 'Line tracker', right: 'Measures reflectivity using an infrared LED' },
+          { left: 'Light sensor', right: 'Uses a photocell to detect light' },
+          { left: 'Optical shaft encoder', right: 'Measures position change using a rotating disk' },
+          { left: 'Ultrasonic range finder', right: 'Uses high-frequency sound waves to detect obstacles' }
+        ],
+        explanation: 'Line trackers use an IR LED for reflectivity, light sensors use photocells, optical shaft encoders track rotation via a slotted disk, and ultrasonic range finders bounce high-frequency sound waves off objects.'
+      },
+      {
+        id: 2,
+        station: 'station1',
+        stationName: 'Station 01: Autonomous Vehicle & Costs',
+        type: 'cost_calc',
+        showSpecBtn: true,
+        prompt: 'Using the Engineering Spec Sheet & Unit Cost Table, determine the total cost of the required parts for each autonomous vehicle design.',
+        designs: [
+          { id: 'd1', label: 'Total cost for Design 1 parts', specHint: '1 flashlight ($13) + 2 light sensors ($10 ea) + 3 limit switches ($6.50 ea)', answer: '$52.50' },
+          { id: 'd2', label: 'Total cost for Design 2 parts', specHint: '1 line tracker ($13.25) + 1 ultrasonic ($30) + 1 encoder ($10) + 1 bump ($6.50)', answer: '$59.75' },
+          { id: 'd3', label: 'Total cost for Design 3 parts', specHint: '1 pot ($6.50) + 2 bump ($6.50 ea) + 1 limit ($6.50) + 1 light ($10) + 1 flashlight ($13)', answer: '$49.00' }
+        ],
+        choices: ['$49.00', '$52.50', '$59.75'],
+        explanation: 'Design 1 = $13.00 + $20.00 + $19.50 = $52.50. Design 2 = $13.25 + $30.00 + $10.00 + $6.50 = $59.75. Design 3 = $6.50 + $13.00 + $6.50 + $10.00 + $13.00 = $49.00.'
+      },
+      {
+        id: 3,
+        station: 'station1',
+        stationName: 'Station 01: Autonomous Vehicle & Costs',
+        type: 'multi_select',
+        showSpecBtn: false,
+        prompt: 'In addition to parts, engineers must evaluate factory operating costs. Which of the following are considered VARIABLE costs? (Select all that apply)',
+        options: [
+          { text: 'Production labor wages', correct: true },
+          { text: 'Material cost for production', correct: true },
+          { text: 'Rent payment for factory space', correct: false },
+          { text: 'Power consumption while operating', correct: true },
+          { text: 'Routine monthly maintenance of system', correct: false }
+        ],
+        explanation: 'Variable costs change directly with production volume: production labor wages, raw materials, and operating power consumption. Factory rent and routine monthly maintenance are FIXED costs.'
+      },
+      {
+        id: 4,
+        station: 'station1',
+        stationName: 'Station 01: Autonomous Vehicle & Costs',
+        type: 'dual_select',
+        showSpecBtn: false,
+        prompt: 'The engineers add a component that activates each time a car part passes down a conveyor belt. Complete both sentences:',
+        items: [
+          {
+            id: 's1',
+            sentence: 'A timed system that estimates when each car part will pass by is an example of...',
+            answer: 'an open loop'
+          },
+          {
+            id: 's2',
+            sentence: 'An ultrasonic range finder that measures when a car part passes by is an example of...',
+            answer: 'a closed loop'
+          }
+        ],
+        choices: ['an open loop', 'a closed loop', 'a loopty loop'],
+        explanation: 'An OPEN loop system runs on timing/estimates without sensor feedback. A CLOSED loop system uses real-time sensor feedback (like an ultrasonic range finder) to verify and control the process.'
+      },
+
+      // ---------------- STATION 2: PLC & BOOLEAN LOGIC (Q5–Q9) ----------------
+      {
+        id: 5,
+        station: 'station2',
+        stationName: 'Station 02: PLC & Boolean Logic',
+        type: 'boolean',
+        prompt: 'The engineers wrote Boolean logic to control the production process. Evaluate the statement:',
+        expression: '0 == 0',
+        answer: true,
+        explanation: 'The "==" operator checks equality. Since 0 equals 0, the statement evaluates to TRUE.'
+      },
+      {
+        id: 6,
+        station: 'station2',
+        stationName: 'Station 02: PLC & Boolean Logic',
+        type: 'boolean',
+        prompt: 'Evaluate the following Boolean logic statement:',
+        expression: '1 <= 0',
+        answer: false,
+        explanation: 'The "<=" operator means "less than or equal to." Since 1 is greater than 0, 1 <= 0 is FALSE.'
+      },
+      {
+        id: 7,
+        station: 'station2',
+        stationName: 'Station 02: PLC & Boolean Logic',
+        type: 'boolean',
+        prompt: 'Evaluate the following Boolean logic statement:',
+        expression: '0 < 1',
+        answer: true,
+        explanation: 'The "<" operator means "less than." Since 0 is less than 1, 0 < 1 is TRUE.'
+      },
+      {
+        id: 8,
+        station: 'station2',
+        stationName: 'Station 02: PLC & Boolean Logic',
+        type: 'boolean',
+        prompt: 'Evaluate the following Boolean logic statement:',
+        expression: '1 >= 1',
+        answer: true,
+        explanation: 'The ">=" operator means "greater than or equal to." Because 1 equals 1, 1 >= 1 is TRUE.'
+      },
+      {
+        id: 9,
+        station: 'station2',
+        stationName: 'Station 02: PLC & Boolean Logic',
+        type: 'boolean',
+        prompt: 'Evaluate the following Boolean logic statement:',
+        expression: '0 != 0',
+        answer: false,
+        explanation: 'The "!=" operator means "not equal to." Since 0 IS equal to 0, saying 0 != 0 is FALSE.'
+      },
+
+      // ---------------- STATION 3: TIMELINE & PIONEERS (Q10–Q16) ----------------
+      {
+        id: 10,
+        station: 'station3',
+        stationName: 'Station 03: Timeline & Pioneers',
+        type: 'mc',
+        showTimeline: true,
+        prompt: 'Match this manufacturing process to its correct time frame on the timeline: Six Sigma',
+        options: ['A (Pre-1893)', 'B (1905–1917)', 'C (1932–1955)', 'D (1983–1989)'],
+        answer: 'D (1983–1989)',
+        explanation: 'Six Sigma was developed at Motorola in 1986 to minimize defects and variation—placing it in time frame D (1983–1989).'
+      },
+      {
+        id: 11,
+        station: 'station3',
+        stationName: 'Station 03: Timeline & Pioneers',
+        type: 'mc',
+        showTimeline: true,
+        prompt: 'Match this manufacturing process to its correct time frame on the timeline: JIT / LEAN Toyota',
+        options: ['A (Pre-1893)', 'B (1905–1917)', 'C (1932–1955)', 'D (1983–1989)'],
+        answer: 'C (1932–1955)',
+        explanation: 'Toyota developed Just-In-Time (JIT) and Lean manufacturing principles from the late 1930s through the 1950s—time frame C (1932–1955).'
+      },
+      {
+        id: 12,
+        station: 'station3',
+        stationName: 'Station 03: Timeline & Pioneers',
+        type: 'mc',
+        showTimeline: true,
+        prompt: 'Match this manufacturing process to its correct time frame on the timeline: Artisans produced all items',
+        options: ['A (Pre-1893)', 'B (1905–1917)', 'C (1932–1955)', 'D (1983–1989)'],
+        answer: 'A (Pre-1893)',
+        explanation: 'Before mass production and industrialization took hold, skilled artisans handcrafted items individually—time frame A (Pre-1893).'
+      },
+      {
+        id: 13,
+        station: 'station3',
+        stationName: 'Station 03: Timeline & Pioneers',
+        type: 'mc',
+        showTimeline: true,
+        prompt: 'Match this manufacturing process to its correct time frame on the timeline: Assembly line introduced',
+        options: ['A (Pre-1893)', 'B (1905–1917)', 'C (1932–1955)', 'D (1983–1989)'],
+        answer: 'B (1905–1917)',
+        explanation: 'Henry Ford introduced the moving assembly line in 1913 to mass-produce the Model T—time frame B (1905–1917).'
+      },
+      {
+        id: 14,
+        station: 'station3',
+        stationName: 'Station 03: Timeline & Pioneers',
+        type: 'mc',
+        prompt: 'Match the manufacturing pioneer to their major contribution: Henry Ford',
+        options: ['Six Sigma', 'JIT/LEAN', 'Interchangeable Parts', 'Assembly Line'],
+        answer: 'Assembly Line',
+        explanation: 'Henry Ford revolutionized mass production by implementing the moving Assembly Line in 1913.'
+      },
+      {
+        id: 15,
+        station: 'station3',
+        stationName: 'Station 03: Timeline & Pioneers',
+        type: 'mc',
+        prompt: 'Match the manufacturing pioneer to their major contribution: Kiichiro Toyoda',
+        options: ['Six Sigma', 'JIT/LEAN', 'Interchangeable Parts', 'Assembly Line'],
+        answer: 'JIT/LEAN',
+        explanation: 'Kiichiro Toyoda founded Toyota Motor Corporation and pioneered Just-In-Time (JIT) / Lean manufacturing.'
+      },
+      {
+        id: 16,
+        station: 'station3',
+        stationName: 'Station 03: Timeline & Pioneers',
+        type: 'mc',
+        prompt: 'Match the manufacturing pioneer to their major contribution: Eli Whitney',
+        options: ['Six Sigma', 'JIT/LEAN', 'Interchangeable Parts', 'Assembly Line'],
+        answer: 'Interchangeable Parts',
+        explanation: 'Eli Whitney championed Interchangeable Parts, enabling standardized components that could be rapidly assembled or replaced.'
+      },
+
+      // ---------------- STATION 4: MODERN SYSTEMS & ENTERPRISE (Q17–Q24) ----------------
+      {
+        id: 17,
+        station: 'station4',
+        stationName: 'Station 04: Modern Systems & Enterprise',
+        type: 'mc',
+        prompt: "Which list includes manufacturing methods used to manufacture products in today's factories?",
+        options: [
+          'Custom manufacturing, job shop, and mass production',
+          'Custom manufacturing, self-service, and automation',
+          'Constant production, incremental manufacturing, and automation',
+          'Constant production, incremental manufacturing, and absolute manufacturing'
+        ],
+        answer: 'Custom manufacturing, job shop, and mass production',
+        explanation: "Modern factories rely on custom manufacturing (one-of-a-kind), job shop (small batches), and mass production (high volume)."
+      },
+      {
+        id: 18,
+        station: 'station4',
+        stationName: 'Station 04: Modern Systems & Enterprise',
+        type: 'mc',
+        prompt: 'What is at the center of the Manufacturing Enterprise Wheel?',
+        options: ['Customer', 'Teamwork', 'Resources', 'Organization'],
+        answer: 'Customer',
+        explanation: 'In SME’s Manufacturing Enterprise Wheel, the CUSTOMER sits directly at the center—every process, resource, and team revolves around meeting customer needs.'
+      },
+      {
+        id: 19,
+        station: 'station4',
+        stationName: 'Station 04: Modern Systems & Enterprise',
+        type: 'mc',
+        prompt: 'Which of the following best describes the evolution of manufacturing techniques and processes?',
+        options: [
+          'The techniques and processes utilized new technologies to improve quality and lower costs.',
+          'The techniques and processes became more expensive and less profitable for the manufacturer.',
+          'The techniques and processes utilized produced more expensive and lower quality products.',
+          'The techniques and processes lengthened production time and decreased morale.'
+        ],
+        answer: 'The techniques and processes utilized new technologies to improve quality and lower costs.',
+        explanation: 'Throughout history, manufacturing has evolved by adopting new technologies to boost consistency/quality while lowering unit costs.'
+      },
+      {
+        id: 20,
+        station: 'station4',
+        stationName: 'Station 04: Modern Systems & Enterprise',
+        type: 'mc',
+        prompt: 'A Flexible Manufacturing System (FMS) is able to efficiently adapt to changing needs. Which development directly contributed to FMS technology?',
+        options: [
+          'Computer Integrated Manufacturing Technology',
+          'Automatic Storage and Retrieval Systems',
+          'Six Sigma Methodology',
+          'Assembly Line Technology'
+        ],
+        answer: 'Computer Integrated Manufacturing Technology',
+        explanation: 'Computer Integrated Manufacturing (CIM) integrates computers across design and production, directly enabling Flexible Manufacturing Systems (FMS).'
+      },
+      {
+        id: 21,
+        station: 'station4',
+        stationName: 'Station 04: Modern Systems & Enterprise',
+        type: 'mc',
+        prompt: 'Which of the following identifies the correct chronological sequence of major developments in manufacturing?',
+        options: [
+          '1. Eli Whitney (interchangeable parts) → 2. Henry Ford (assembly line) → 3. Toyota (lean manufacturing) → 4. Stereolithography (rapid prototyping)',
+          '1. Eli Whitney (interchangeable parts) → 2. Toyota (lean manufacturing) → 3. Henry Ford (assembly line) → 4. Stereolithography (rapid prototyping)',
+          '1. Henry Ford (assembly line) → 2. Eli Whitney (interchangeable parts) → 3. Toyota (lean manufacturing) → 4. Stereolithography (rapid prototyping)',
+          '1. Henry Ford (assembly line) → 2. Stereolithography (rapid prototyping) → 3. Eli Whitney (interchangeable parts) → 4. Toyota (lean manufacturing)'
+        ],
+        answer: '1. Eli Whitney (interchangeable parts) → 2. Henry Ford (assembly line) → 3. Toyota (lean manufacturing) → 4. Stereolithography (rapid prototyping)',
+        explanation: 'Chronology: Interchangeable parts (~1798) → Moving assembly line (1913) → Toyota JIT/Lean (1930s–1950s) → Stereolithography / 3D printing (1980s).'
+      },
+      {
+        id: 22,
+        station: 'station4',
+        stationName: 'Station 04: Modern Systems & Enterprise',
+        type: 'mc',
+        prompt: 'Which manufacturing system was developed as a result of Just-in-Time (JIT) manufacturing?',
+        options: ['Lean manufacturing', 'Assembly line', 'Kaizen', 'Computer Integrated Manufacturing'],
+        answer: 'Lean manufacturing',
+        explanation: 'Lean manufacturing grew out of Toyota’s Just-In-Time (JIT) system, focusing on eliminating waste (muda) and maximizing customer value.'
+      },
+      {
+        id: 23,
+        station: 'station4',
+        stationName: 'Station 04: Modern Systems & Enterprise',
+        type: 'mc',
+        prompt: 'Which product was first manufactured with interchangeable parts?',
+        options: ['Firearms', 'Cars', 'Aircraft', 'Robots'],
+        answer: 'Cars',
+        explanation: 'Per the CIM Fall Final exam answer key, cars is the correct answer for this question.'
+      },
+      {
+        id: 24,
+        station: 'station4',
+        stationName: 'Station 04: Modern Systems & Enterprise',
+        type: 'mc',
+        prompt: 'Which early 1900s advancement significantly increased manufacturing efficiency?',
+        options: ['Assembly line', 'Handmade products', 'Flexible Manufacturing System', 'Six Sigma'],
+        answer: 'Assembly line',
+        explanation: 'The moving assembly line (introduced by Henry Ford in 1913) dramatically reduced production time and revolutionized early 1900s manufacturing.'
+      }
+    ];
+
+    /* =========================================================================
+       GAME STATE
+    ========================================================================= */
+    let currentMode = 'full';
+    let activeQueue = [];
+    let currentIndex = 0;
+    let score = 0;
+    let streak = 0;
+    let bestStreak = 0;
+    let correctCount = 0;
+    let answered = false;
+    let sessionLog = [];
+    let missedIds = [];
+
+    // Speed run timer
+    let speedTimer = null;
+    let timeLeft = 60;
+
+    // Interactive state for complex question types
+    let matchingSelectedLeft = null;
+    let matchingPairs = {}; // { leftText: rightText }
+    let multiSelected = new Set();
+
+    // Load High Score safely
+    function getHighScore() {
+      try { return parseInt(localStorage.getItem('cim_fall2026_hs') || '0', 10); } catch (e) { return 0; }
+    }
+    function saveHighScore(val) {
+      try {
+        if (val > getHighScore()) {
+          localStorage.setItem('cim_fall2026_hs', String(val));
+          document.getElementById('home-highscore').textContent = val;
+        }
+      } catch (e) {}
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+
+    /* =========================================================================
+       SCREEN & MODAL NAVIGATION
+    ========================================================================= */
+    function showScreen(name) {
+      ['home', 'game', 'results'].forEach(s => {
+        document.getElementById('screen-' + s).classList.toggle('hidden', s !== name);
+      });
+      const isGame = name === 'game';
+      document.getElementById('hud-stats').classList.toggle('hidden', !isGame);
+      document.getElementById('btn-ref-sheet').classList.toggle('hidden', !isGame);
+    }
+
+    function toggleRefModal(open) {
+      playSound('click');
+      document.getElementById('ref-modal').classList.toggle('hidden', !open);
+    }
+
+    function confirmReturnHome() {
+      const onGame = !document.getElementById('screen-game').classList.contains('hidden');
+      if (onGame) {
+        playSound('click');
+        document.getElementById('exit-modal').classList.remove('hidden');
+      } else {
+        goHome();
+      }
+    }
+
+    function closeExitModal() {
+      playSound('click');
+      document.getElementById('exit-modal').classList.add('hidden');
+    }
+
+    function goHome() {
+      clearInterval(speedTimer);
+      document.getElementById('exit-modal').classList.add('hidden');
+      document.getElementById('home-highscore').textContent = getHighScore();
+      showScreen('home');
+    }
+
+    /* =========================================================================
+       START GAME / RETRY MISSED
+    ========================================================================= */
+    function startGame(mode, customQueue = null) {
+      playSound('click');
+      clearInterval(speedTimer);
+      currentMode = mode;
+      currentIndex = 0;
+      score = 0;
+      streak = 0;
+      bestStreak = 0;
+      correctCount = 0;
+      sessionLog = [];
+      missedIds = [];
+
+      if (customQueue) {
+        activeQueue = customQueue;
+      } else if (mode === 'full') {
+        activeQueue = [...QUESTIONS];
+      } else if (mode === 'speed') {
+        // Speed run uses fast-paced MC and Boolean questions shuffled
+        const fastQs = QUESTIONS.filter(q => q.type === 'mc' || q.type === 'boolean');
+        activeQueue = shuffle(fastQs);
+      } else {
+        activeQueue = QUESTIONS.filter(q => q.station === mode);
+      }
+
+      // Setup Speed Timer if needed
+      const timerBox = document.getElementById('hud-timer-box');
+      if (mode === 'speed') {
+        timeLeft = 60;
+        timerBox.classList.remove('hidden');
+        timerBox.classList.add('flex');
+        document.getElementById('hud-timer').textContent = timeLeft + 's';
+        speedTimer = setInterval(() => {
+          timeLeft--;
+          document.getElementById('hud-timer').textContent = timeLeft + 's';
+          if (timeLeft <= 0) {
+            clearInterval(speedTimer);
+            finishGame(true);
+          }
+        }, 1000);
+      } else {
+        timerBox.classList.add('hidden');
+        timerBox.classList.remove('flex');
+      }
+
+      updateHUD();
+      showScreen('game');
+      renderQuestion();
+    }
+
+    function retryMissedQuestions() {
+      const retryQueue = QUESTIONS.filter(q => missedIds.includes(q.id));
+      if (retryQueue.length === 0) return;
+      startGame('retry', retryQueue);
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-score').textContent = score;
+      document.getElementById('hud-streak').textContent = streak;
+      const streakBox = document.getElementById('hud-streak-box');
+      streakBox.classList.toggle('streak-glow', streak >= 3);
+      streakBox.classList.toggle('border-amber-500/60', streak >= 3);
+    }
+
+    /* =========================================================================
+       RENDER CURRENT QUESTION
+    ========================================================================= */
+    function renderQuestion() {
+      answered = false;
+      matchingSelectedLeft = null;
+      matchingPairs = {};
+      multiSelected = new Set();
+
+      const q = activeQueue[currentIndex];
+      const total = activeQueue.length;
+
+      // Update Conveyor Progress
+      const pct = Math.max(4, Math.round(((currentIndex + 1) / total) * 100));
+      document.getElementById('game-station-label').textContent = currentMode === 'speed' ? '⚡ 60s SPEED RUN' : q.stationName;
+      document.getElementById('game-progress-text').textContent = `Question ${currentIndex + 1} of ${total}`;
+      document.getElementById('conveyor-fill').style.width = pct + '%';
+      document.getElementById('conveyor-bot').style.left = pct + '%';
+
+      // Re-trigger card animation
+      const card = document.getElementById('question-card');
+      card.classList.remove('animate-card', 'animate-shake');
+      void card.offsetWidth;
+      card.classList.add('animate-card');
+
+      // Badges & Spec Button
+      document.getElementById('q-badge-num').textContent = `Exam Q${q.id}`;
+      const typeLabels = {
+        matching: 'Sensor Matching',
+        cost_calc: 'BOM Cost Calculation',
+        multi_select: 'Select All That Apply',
+        dual_select: 'Control Loop Logic',
+        boolean: 'PLC Boolean True/False',
+        mc: 'Multiple Choice'
+      };
+      document.getElementById('q-badge-type').textContent = typeLabels[q.type] || 'Question';
+
+      const specBtn = document.getElementById('btn-inline-spec');
+      if (q.showSpecBtn) {
+        specBtn.classList.remove('hidden');
+        specBtn.classList.add('inline-flex');
+      } else {
+        specBtn.classList.add('hidden');
+        specBtn.classList.remove('inline-flex');
+      }
+
+      // Prompt & Optional Visual
+      document.getElementById('q-title').textContent = q.prompt;
+      const visualEl = document.getElementById('q-visual');
+      if (q.showTimeline) {
+        visualEl.innerHTML = getTimelineSVG();
+        visualEl.classList.remove('hidden');
+      } else if (q.type === 'boolean') {
+        visualEl.innerHTML = `
+          <div class="my-2 p-6 rounded-xl bg-slate-950 border-2 border-emerald-500/40 text-center shadow-inner">
+            <div class="text-xs font-mono-tech uppercase text-emerald-400 tracking-widest mb-1">PLC Boolean Expression</div>
+            <div class="text-3xl sm:text-4xl font-mono-tech font-extrabold text-white tracking-wider">${q.expression}</div>
+          </div>
+        `;
+        visualEl.classList.remove('hidden');
+      } else {
+        visualEl.innerHTML = '';
+        visualEl.classList.add('hidden');
+      }
+
+      // Reset Feedback & Buttons
+      document.getElementById('feedback-box').classList.add('hidden');
+      document.getElementById('btn-next').classList.add('hidden');
+      const submitBtn = document.getElementById('btn-submit');
+      submitBtn.classList.toggle('hidden', q.type === 'mc' || q.type === 'boolean');
+
+      // Render Interactive Zone by Type
+      const area = document.getElementById('q-interactive-area');
+      area.innerHTML = '';
+
+      if (q.type === 'mc') {
+        renderMC(q, area);
+      } else if (q.type === 'boolean') {
+        renderBoolean(q, area);
+      } else if (q.type === 'multi_select') {
+        renderMultiSelect(q, area);
+      } else if (q.type === 'dual_select') {
+        renderDualSelect(q, area);
+      } else if (q.type === 'cost_calc') {
+        renderCostCalc(q, area);
+      } else if (q.type === 'matching') {
+        renderMatching(q, area);
+      }
+    }
+
+    /* ---------------- RENDERER: MULTIPLE CHOICE ---------------- */
+    function renderMC(q, area) {
+      const opts = q.showTimeline ? [...q.options] : shuffle(q.options);
+      const letters = ['A', 'B', 'C', 'D'];
+      area.innerHTML = `<div class="grid grid-cols-1 gap-3">` + opts.map((opt, idx) => `
+        <button data-opt="${encodeURIComponent(opt)}" onclick="handleMCAnswer(this, '${encodeURIComponent(opt)}')"
+          class="mc-btn w-full text-left flex items-start gap-3.5 p-4 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 hover:border-cyan-400/70 transition-all group">
+          <span class="flex-shrink-0 w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 group-hover:border-cyan-400 flex items-center justify-center font-mono-tech text-xs font-bold text-slate-300 group-hover:text-cyan-300">${letters[idx]}</span>
+          <span class="text-sm sm:text-base text-slate-100 font-medium leading-snug pt-0.5">${opt}</span>
+        </button>
+      `).join('') + `</div>`;
+    }
+
+    function handleMCAnswer(btn, encodedOpt) {
+      if (answered) return;
+      const chosen = decodeURIComponent(encodedOpt);
+      const q = activeQueue[currentIndex];
+      const isCorrect = chosen === q.answer;
+
+      document.querySelectorAll('.mc-btn').forEach(b => {
+        b.disabled = true;
+        const val = decodeURIComponent(b.dataset.opt);
+        if (val === q.answer) {
+          b.className = 'mc-btn w-full text-left flex items-start gap-3.5 p-4 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 transition-all';
+        } else if (b === btn && !isCorrect) {
+          b.className = 'mc-btn w-full text-left flex items-start gap-3.5 p-4 rounded-xl bg-rose-500/20 border-2 border-rose-500 transition-all';
+        } else {
+          b.classList.add('opacity-45');
+        }
+      });
+
+      finalizeAnswer(isCorrect, q);
+    }
+
+    /* ---------------- RENDERER: BOOLEAN TRUE / FALSE ---------------- */
+    function renderBoolean(q, area) {
+      area.innerHTML = `
+        <div class="grid grid-cols-2 gap-4 pt-1">
+          <button id="bool-true" onclick="handleBooleanAnswer(true)"
+            class="btn-industrial py-5 rounded-2xl bg-slate-800 hover:bg-emerald-600/25 border-2 border-slate-700 hover:border-emerald-400 font-mono-tech text-xl font-black text-emerald-400">
+            ✓ TRUE
+          </button>
+          <button id="bool-false" onclick="handleBooleanAnswer(false)"
+            class="btn-industrial py-5 rounded-2xl bg-slate-800 hover:bg-rose-600/25 border-2 border-slate-700 hover:border-rose-400 font-mono-tech text-xl font-black text-rose-400">
+            ✕ FALSE
+          </button>
+        </div>
+      `;
+    }
+
+    function handleBooleanAnswer(val) {
+      if (answered) return;
+      const q = activeQueue[currentIndex];
+      const isCorrect = val === q.answer;
+      const tBtn = document.getElementById('bool-true');
+      const fBtn = document.getElementById('bool-false');
+      tBtn.disabled = true;
+      fBtn.disabled = true;
+
+      const correctBtn = q.answer ? tBtn : fBtn;
+      const wrongBtn = q.answer ? fBtn : tBtn;
+
+      correctBtn.className = 'py-5 rounded-2xl bg-emerald-500/25 border-2 border-emerald-400 font-mono-tech text-xl font-black text-emerald-300';
+      if (!isCorrect) {
+        wrongBtn.className = 'py-5 rounded-2xl bg-rose-500/25 border-2 border-rose-500 font-mono-tech text-xl font-black text-rose-300';
+      } else {
+        wrongBtn.classList.add('opacity-40');
+      }
+
+      finalizeAnswer(isCorrect, q);
+    }
+
+    /* ---------------- RENDERER: MULTI-SELECT (Q3) ---------------- */
+    function renderMultiSelect(q, area) {
+      const opts = shuffle(q.options);
+      q._shuffledOpts = opts;
+      area.innerHTML = `<div class="space-y-2.5">` + opts.map((opt, idx) => `
+        <button id="ms-${idx}" onclick="toggleMultiOption(${idx})"
+          class="w-full text-left flex items-center gap-3.5 p-4 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition-all">
+          <div id="ms-box-${idx}" class="w-6 h-6 rounded-md border-2 border-slate-500 flex items-center justify-center text-xs font-black text-slate-950 transition"></div>
+          <span class="text-sm sm:text-base text-slate-100 font-medium">${opt.text}</span>
+        </button>
+      `).join('') + `</div>`;
+    }
+
+    function toggleMultiOption(idx) {
+      if (answered) return;
+      playSound('click');
+      const btn = document.getElementById('ms-' + idx);
+      const box = document.getElementById('ms-box-' + idx);
+      if (multiSelected.has(idx)) {
+        multiSelected.delete(idx);
+        btn.classList.remove('border-cyan-400', 'bg-cyan-500/15');
+        btn.classList.add('border-slate-700', 'bg-slate-800/80');
+        box.className = 'w-6 h-6 rounded-md border-2 border-slate-500 flex items-center justify-center text-xs font-black text-slate-950 transition';
+        box.textContent = '';
+      } else {
+        multiSelected.add(idx);
+        btn.classList.remove('border-slate-700', 'bg-slate-800/80');
+        btn.classList.add('border-cyan-400', 'bg-cyan-500/15');
+        box.className = 'w-6 h-6 rounded-md border-2 border-cyan-400 bg-cyan-400 flex items-center justify-center text-xs font-black text-slate-950 transition';
+        box.textContent = '✓';
+      }
+    }
+
+    /* ---------------- RENDERER: DUAL SELECT (Q4) ---------------- */
+    function renderDualSelect(q, area) {
+      area.innerHTML = `<div class="space-y-4">` + q.items.map(item => `
+        <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+          <p class="text-sm sm:text-base text-slate-200 font-medium">${item.sentence}</p>
+          <select id="dual-${item.id}" class="w-full sm:w-72 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white font-semibold text-sm focus:outline-none focus:border-cyan-400">
+            <option value="">-- Select loop type --</option>
+            ${q.choices.map(c => `<option value="${c}">${c}</option>`).join('')}
+          </select>
+        </div>
+      `).join('') + `</div>`;
+    }
+
+    /* ---------------- RENDERER: BOM COST CALCULATOR (Q2) ---------------- */
+    function renderCostCalc(q, area) {
+      area.innerHTML = `
+        <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm text-amber-200 flex items-center justify-between gap-3">
+          <span>💡 Tip: Use the <strong>Spec Sheet</strong> button above or the hints below to sum each design's unit costs.</span>
+        </div>
+        <div class="space-y-3">
+          ${q.designs.map(d => `
+            <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-white text-sm sm:text-base">${d.label}</div>
+                <div class="text-xs text-slate-400 font-mono-tech mt-0.5">${d.specHint}</div>
+              </div>
+              <select id="cost-${d.id}" class="sm:w-44 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-emerald-300 font-mono-tech font-bold text-sm focus:outline-none focus:border-amber-400">
+                <option value="">Select total...</option>
+                ${q.choices.map(c => `<option value="${c}">${c}</option>`).join('')}
+              </select>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    /* ---------------- RENDERER: INTERACTIVE MATCHING (Q1) ---------------- */
+    function renderMatching(q, area) {
+      const leftItems = q.pairs.map(p => p.left);
+      const rightItems = shuffle(q.pairs.map(p => p.right));
+      q._rightItems = rightItems;
+
+      area.innerHTML = `
+        <p class="text-xs text-cyan-300 font-mono-tech">Click a Sensor on the left, then click its matching Function on the right.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-2.5" id="match-left-col">
+            ${leftItems.map((left, i) => `
+              <button id="ml-${i}" onclick="selectMatchLeft(${i}, '${encodeURIComponent(left)}')"
+                class="w-full text-left p-3.5 rounded-xl bg-slate-800/90 border-2 border-slate-700 hover:border-cyan-400 transition flex items-center justify-between gap-2">
+                <span class="font-bold text-sm text-white">${left}</span>
+                <span id="ml-badge-${i}" class="text-xs font-mono-tech px-2 py-0.5 rounded bg-slate-900 text-slate-400">Unpaired</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="space-y-2.5" id="match-right-col">
+            ${rightItems.map((right, i) => `
+              <button id="mr-${i}" onclick="selectMatchRight(${i}, '${encodeURIComponent(right)}')"
+                class="w-full text-left p-3.5 rounded-xl bg-slate-900/90 border-2 border-slate-700 hover:border-amber-400 transition">
+                <span class="text-xs sm:text-sm text-slate-200 leading-snug block">${right}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    const PAIR_COLORS = [
+      { border: 'border-cyan-400', bg: 'bg-cyan-500/15', badge: 'bg-cyan-500 text-slate-950', label: 'Pair 1' },
+      { border: 'border-amber-400', bg: 'bg-amber-500/15', badge: 'bg-amber-400 text-slate-950', label: 'Pair 2' },
+      { border: 'border-emerald-400', bg: 'bg-emerald-500/15', badge: 'bg-emerald-400 text-slate-950', label: 'Pair 3' },
+      { border: 'border-purple-400', bg: 'bg-purple-500/15', badge: 'bg-purple-400 text-slate-950', label: 'Pair 4' }
+    ];
+
+    function selectMatchLeft(idx, encodedLeft) {
+      if (answered) return;
+      playSound('click');
+      matchingSelectedLeft = { idx, text: decodeURIComponent(encodedLeft) };
+      refreshMatchingUI();
+    }
+
+    function selectMatchRight(idx, encodedRight) {
+      if (answered) return;
+      if (!matchingSelectedLeft) {
+        showToast('Select a Sensor on the left first!');
+        return;
+      }
+      playSound('click');
+      const rightText = decodeURIComponent(encodedRight);
+
+      // Remove any existing assignment to this right item
+      for (const k of Object.keys(matchingPairs)) {
+        if (matchingPairs[k] === rightText) delete matchingPairs[k];
+      }
+      matchingPairs[matchingSelectedLeft.text] = rightText;
+      matchingSelectedLeft = null;
+      refreshMatchingUI();
+    }
+
+    function refreshMatchingUI() {
+      const q = activeQueue[currentIndex];
+      const leftList = q.pairs.map(p => p.left);
+
+      leftList.forEach((left, i) => {
+        const el = document.getElementById('ml-' + i);
+        const badge = document.getElementById('ml-badge-' + i);
+        const isSelected = matchingSelectedLeft && matchingSelectedLeft.idx === i;
+        const isPaired = Boolean(matchingPairs[left]);
+        const c = PAIR_COLORS[i % PAIR_COLORS.length];
+
+        el.className = 'w-full text-left p-3.5 rounded-xl border-2 transition flex items-center justify-between gap-2 ' +
+          (isSelected ? 'bg-cyan-500/25 border-white ring-2 ring-cyan-400/50' :
+           isPaired ? `${c.bg} ${c.border}` : 'bg-slate-800/90 border-slate-700 hover:border-cyan-400');
+
+        if (isPaired) {
+          badge.className = `text-xs font-mono-tech font-bold px-2 py-0.5 rounded ${c.badge}`;
+          badge.textContent = c.label;
+        } else {
+          badge.className = 'text-xs font-mono-tech px-2 py-0.5 rounded bg-slate-900 text-slate-400';
+          badge.textContent = isSelected ? 'Select →' : 'Unpaired';
+        }
+      });
+
+      q._rightItems.forEach((right, j) => {
+        const el = document.getElementById('mr-' + j);
+        const pairedLeftIdx = leftList.findIndex(l => matchingPairs[l] === right);
+        if (pairedLeftIdx !== -1) {
+          const c = PAIR_COLORS[pairedLeftIdx % PAIR_COLORS.length];
+          el.className = `w-full text-left p-3.5 rounded-xl border-2 transition ${c.bg} ${c.border}`;
+        } else {
+          el.className = 'w-full text-left p-3.5 rounded-xl bg-slate-900/90 border-2 border-slate-700 hover:border-amber-400 transition';
+        }
+      });
+    }
+
+    /* =========================================================================
+       SUBMIT COMPLEX QUESTIONS (Multi-select, Dual, Cost, Matching)
+    ========================================================================= */
+    function submitCurrentQuestion() {
+      if (answered) return;
+      const q = activeQueue[currentIndex];
+      let isCorrect = false;
+
+      if (q.type === 'multi_select') {
+        if (multiSelected.size === 0) {
+          showToast('Select at least one cost before checking!');
+          return;
+        }
+        isCorrect = q._shuffledOpts.every((opt, idx) => opt.correct === multiSelected.has(idx));
+        q._shuffledOpts.forEach((opt, idx) => {
+          const btn = document.getElementById('ms-' + idx);
+          btn.disabled = true;
+          if (opt.correct) {
+            btn.className = 'w-full text-left flex items-center gap-3.5 p-4 rounded-xl bg-emerald-500/20 border-2 border-emerald-400';
+          } else if (multiSelected.has(idx)) {
+            btn.className = 'w-full text-left flex items-center gap-3.5 p-4 rounded-xl bg-rose-500/20 border-2 border-rose-500';
+          }
+        });
+      }
+      else if (q.type === 'dual_select') {
+        const vals = q.items.map(it => document.getElementById('dual-' + it.id).value);
+        if (vals.some(v => !v)) {
+          showToast('Please complete both sentences!');
+          return;
+        }
+        isCorrect = q.items.every((it, i) => {
+          const sel = document.getElementById('dual-' + it.id);
+          sel.disabled = true;
+          const ok = vals[i] === it.answer;
+          sel.classList.add(ok ? 'border-emerald-400' : 'border-rose-500', 'border-2');
+          return ok;
+        });
+      }
+      else if (q.type === 'cost_calc') {
+        const vals = q.designs.map(d => document.getElementById('cost-' + d.id).value);
+        if (vals.some(v => !v)) {
+          showToast('Please select a total cost for all 3 designs!');
+          return;
+        }
+        isCorrect = q.designs.every((d, i) => {
+          const sel = document.getElementById('cost-' + d.id);
+          sel.disabled = true;
+          const ok = vals[i] === d.answer;
+          sel.classList.add(ok ? 'border-emerald-400' : 'border-rose-500', 'border-2');
+          return ok;
+        });
+      }
+      else if (q.type === 'matching') {
+        if (Object.keys(matchingPairs).length < q.pairs.length) {
+          showToast('Pair all 4 sensors before checking!');
+          return;
+        }
+        isCorrect = q.pairs.every(p => matchingPairs[p.left] === p.right);
+      }
+
+      document.getElementById('btn-submit').classList.add('hidden');
+      finalizeAnswer(isCorrect, q);
+    }
+
+    /* =========================================================================
+       FINALIZE ANSWER, SCORING & FEEDBACK
+    ========================================================================= */
+    function finalizeAnswer(isCorrect, q) {
+      answered = true;
+      if (isCorrect) {
+        streak++;
+        if (streak > bestStreak) bestStreak = streak;
+        const mult = Math.min(4, 1 + Math.floor((streak - 1) / 3));
+        score += 100 * mult;
+        correctCount++;
+        playSound('correct');
+      } else {
+        streak = 0;
+        missedIds.push(q.id);
+        playSound('wrong');
+        document.getElementById('question-card').classList.add('animate-shake');
+      }
+
+      sessionLog.push({ id: q.id, prompt: q.prompt, correct: isCorrect, explanation: q.explanation });
+      updateHUD();
+
+      // Show Feedback Banner
+      const fb = document.getElementById('feedback-box');
+      const icon = document.getElementById('feedback-icon');
+      const title = document.getElementById('feedback-title');
+      const explain = document.getElementById('feedback-explain');
+
+      fb.classList.remove('hidden', 'bg-emerald-500/15', 'border-emerald-500/50', 'bg-rose-500/15', 'border-rose-500/50');
+      if (isCorrect) {
+        fb.classList.add('bg-emerald-500/15', 'border-emerald-500/50');
+        icon.textContent = '✅';
+        title.textContent = streak >= 3 ? `Correct! 🔥 ${streak}x Streak Bonus!` : 'Correct — Quality Check Passed!';
+        title.className = 'font-extrabold text-base text-emerald-300';
+      } else {
+        fb.classList.add('bg-rose-500/15', 'border-rose-500/50');
+        icon.textContent = '⚠️';
+        title.textContent = 'Not Quite — Defect Detected!';
+        title.className = 'font-extrabold text-base text-rose-300';
+      }
+      explain.textContent = q.explanation;
+
+      const nextBtn = document.getElementById('btn-next');
+      nextBtn.textContent = (currentIndex + 1 >= activeQueue.length) ? 'View Quality Report 🏆' : 'Next Question →';
+      nextBtn.classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+      playSound('click');
+      currentIndex++;
+      if (currentIndex >= activeQueue.length) {
+        finishGame(false);
+      } else {
+        renderQuestion();
+      }
+    }
+
+    /* =========================================================================
+       FINISH GAME & QUALITY CONTROL REPORT
+    ========================================================================= */
+    function finishGame(timedOut) {
+      clearInterval(speedTimer);
+      playSound('finish');
+      saveHighScore(score);
+
+      const attempted = sessionLog.length;
+      const pct = attempted > 0 ? Math.round((correctCount / attempted) * 100) : 0;
+
+      document.getElementById('res-accuracy').textContent = pct + '%';
+      document.getElementById('res-correct').textContent = `${correctCount}/${attempted}`;
+      document.getElementById('res-score').textContent = score;
+      document.getElementById('res-streak').textContent = bestStreak;
+
+      let badge = '🏆', headline = 'Master Manufacturing Engineer!', sub = 'Outstanding precision on the factory floor!';
+      if (timedOut) {
+        badge = '⏱️'; headline = 'Time’s Up — Speed Run Complete!'; sub = `You cleared ${correctCount} questions in 60 seconds.`;
+      } else if (pct >= 90) {
+        badge = '🏆'; headline = 'Six Sigma Certified!'; sub = 'You are 100% ready to crush the CIM Fall Final 2026.';
+      } else if (pct >= 75) {
+        badge = '⚙️'; headline = 'Solid Production Shift!'; sub = 'Great grasp of CIM concepts—review your missed items to hit 100%.';
+      } else {
+        badge = '🔧'; headline = 'Calibration Needed!'; sub = 'Use the Retry Missed button below to sharpen your weak stations.';
+      }
+
+      document.getElementById('result-badge').textContent = badge;
+      document.getElementById('result-headline').textContent = headline;
+      document.getElementById('result-subtext').textContent = sub;
+
+      const retryBtn = document.getElementById('btn-retry-missed');
+      if (missedIds.length > 0) {
+        document.getElementById('missed-count').textContent = missedIds.length;
+        retryBtn.classList.remove('hidden');
+      } else {
+        retryBtn.classList.add('hidden');
+      }
+
+      // Populate Inspection Log
+      const logEl = document.getElementById('results-log');
+      logEl.innerHTML = sessionLog.map(item => `
+        <div class="p-3.5 rounded-xl bg-slate-950/70 border ${item.correct ? 'border-emerald-500/30' : 'border-rose-500/40'} flex items-start gap-3">
+          <span class="text-lg leading-none mt-0.5">${item.correct ? '✅' : '❌'}</span>
+          <div class="space-y-1 text-xs sm:text-sm">
+            <div class="font-bold text-white"><span class="font-mono-tech text-slate-400 mr-1.5">Q${item.id}</span>${item.prompt}</div>
+            <div class="text-slate-400">${item.explanation}</div>
+          </div>
+        </div>
+      `).join('');
+
+      showScreen('results');
+    }
+
+    // Initialize Home Screen High Score on load
+    window.onload = function () {
+      document.getElementById('home-highscore').textContent = getHighScore();
+    };
+  </script>
+</body>
+</html>
