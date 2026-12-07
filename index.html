@@ -164,6 +164,10 @@
 
       <!-- Utility Controls -->
       <div class="flex items-center gap-2">
+        <button id="btn-leaderboard" onclick="toggleLeaderboardModal(true)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-300 transition">
+          <span>🏆</span>
+          <span class="hidden sm:inline">Leaderboard</span>
+        </button>
         <button id="btn-ref-sheet" onclick="toggleRefModal(true)" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-cyan-300 transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
           Spec Sheet
@@ -224,6 +228,9 @@
           </button>
           <button onclick="startGame('speed')" class="btn-industrial flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-extrabold text-base">
             <span>⚡</span> 60s Speed Run
+          </button>
+          <button onclick="toggleLeaderboardModal(true)" class="btn-industrial flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 font-bold text-sm">
+            <span>🏆</span> Leaderboard
           </button>
           <button onclick="toggleRefModal(true)" class="btn-industrial flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm">
             <span>📋</span> View Design Specs & Costs
@@ -377,10 +384,28 @@
           </div>
         </div>
 
+        <!-- Post Score to Leaderboard Card -->
+        <div id="leaderboard-submit-box" class="max-w-md mx-auto rounded-xl bg-slate-950/80 border border-amber-500/30 p-4 space-y-3 text-left">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono-tech uppercase tracking-wider text-amber-400 font-bold">🏆 Post to Factory Leaderboard</span>
+            <span id="lb-post-status" class="text-xs font-mono-tech text-slate-400"></span>
+          </div>
+          <div id="lb-form-row" class="flex flex-col sm:flex-row gap-2">
+            <input id="lb-name-input" type="text" maxlength="20" placeholder="Enter your name or initials..."
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-semibold placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+            <button id="btn-post-score" onclick="submitToLeaderboard()" class="btn-industrial px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-extrabold text-sm whitespace-nowrap">
+              Post Score ✓
+            </button>
+          </div>
+        </div>
+
         <!-- Action Buttons -->
         <div class="flex flex-wrap items-center justify-center gap-3 pt-4">
           <button id="btn-retry-missed" onclick="retryMissedQuestions()" class="btn-industrial hidden px-6 py-3 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-extrabold text-sm sm:text-base">
             🔧 Retry Missed Questions (<span id="missed-count">0</span>)
+          </button>
+          <button onclick="toggleLeaderboardModal(true)" class="btn-industrial px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 font-extrabold text-sm sm:text-base">
+            🏆 View Leaderboard
           </button>
           <button onclick="startGame(currentMode)" class="btn-industrial px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-extrabold text-sm sm:text-base">
             🔄 Play Again
@@ -477,6 +502,39 @@
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeExitModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold">Keep Playing</button>
         <button onclick="goHome()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold">Exit Shift</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: FACTORY FLOOR LEADERBOARD ==================== -->
+  <div id="leaderboard-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-card">
+      <!-- Modal Header -->
+      <div class="bg-slate-900/95 border-b border-slate-800 px-5 py-4 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-mono-tech text-amber-400 font-bold uppercase tracking-wider">Top Factory Operators</div>
+          <h3 class="text-lg sm:text-xl font-extrabold text-white">CIM Fall Final 2026 Leaderboard</h3>
+        </div>
+        <button onclick="toggleLeaderboardModal(false)" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <!-- Mode Filter Tabs -->
+      <div class="px-5 py-3 bg-slate-950/60 border-b border-slate-800 flex flex-wrap gap-2">
+        <button onclick="setLeaderboardFilter('all')" data-lb-filter="all" class="lb-filter-btn px-3 py-1.5 rounded-lg text-xs font-mono-tech font-bold bg-amber-500 text-slate-950 transition">All Modes</button>
+        <button onclick="setLeaderboardFilter('full')" data-lb-filter="full" class="lb-filter-btn px-3 py-1.5 rounded-lg text-xs font-mono-tech font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Full Shift</button>
+        <button onclick="setLeaderboardFilter('speed')" data-lb-filter="speed" class="lb-filter-btn px-3 py-1.5 rounded-lg text-xs font-mono-tech font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">60s Speed Run</button>
+        <button onclick="setLeaderboardFilter('stations')" data-lb-filter="stations" class="lb-filter-btn px-3 py-1.5 rounded-lg text-xs font-mono-tech font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Stations</button>
+      </div>
+
+      <!-- Rankings List -->
+      <div class="p-5 overflow-y-auto flex-1 space-y-2.5" id="leaderboard-list">
+        <div class="text-center py-8 text-slate-400 text-sm font-mono-tech">Loading operator rankings...</div>
+      </div>
+
+      <!-- Footer with Operator ID -->
+      <div class="px-5 py-3 bg-slate-950/80 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 font-mono-tech">
+        <span id="lb-sync-badge">● Live Shift Rankings</span>
+        <span class="truncate max-w-full">Operator ID: <span id="lb-operator-id" class="text-cyan-400">Connecting...</span></span>
       </div>
     </div>
   </div>
@@ -913,630 +971,198 @@
     let matchingPairs = {}; // { leftText: rightText }
     let multiSelected = new Set();
 
-    // Load High Score safely
+    // In-memory High Score & Leaderboard state (synced via live leaderboard service)
+    let sessionHighScore = 0;
+    let leaderboardEntries = [];
+    let leaderboardFilter = 'all';
+    let lastOperatorName = '';
+    let scorePostedThisShift = false;
+
     function getHighScore() {
-      try { return parseInt(localStorage.getItem('cim_fall2026_hs') || '0', 10); } catch (e) { return 0; }
+      return sessionHighScore;
     }
     function saveHighScore(val) {
-      try {
-        if (val > getHighScore()) {
-          localStorage.setItem('cim_fall2026_hs', String(val));
-          document.getElementById('home-highscore').textContent = val;
-        }
-      } catch (e) {}
+      if (val > sessionHighScore) {
+        sessionHighScore = val;
+        const hsEl = document.getElementById('home-highscore');
+        if (hsEl) hsEl.textContent = sessionHighScore;
+      }
     }
 
     function shuffle(arr) {
-      const a = [...arr];
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.classList.remove('hidden');
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.add('hidden'), 2400);
-    }
-
-    /* =========================================================================
-       SCREEN & MODAL NAVIGATION
-    ========================================================================= */
-    function showScreen(name) {
-      ['home', 'game', 'results'].forEach(s => {
-        document.getElementById('screen-' + s).classList.toggle('hidden', s !== name);
-      });
-      const isGame = name === 'game';
-      document.getElementById('hud-stats').classList.toggle('hidden', !isGame);
-      document.getElementById('btn-ref-sheet').classList.toggle('hidden', !isGame);
-    }
-
+// ... existing code ... -->
     function toggleRefModal(open) {
       playSound('click');
       document.getElementById('ref-modal').classList.toggle('hidden', !open);
     }
 
-    function confirmReturnHome() {
-      const onGame = !document.getElementById('screen-game').classList.contains('hidden');
-      if (onGame) {
-        playSound('click');
-        document.getElementById('exit-modal').classList.remove('hidden');
-      } else {
-        goHome();
-      }
-    }
-
-    function closeExitModal() {
+    function toggleLeaderboardModal(open) {
       playSound('click');
-      document.getElementById('exit-modal').classList.add('hidden');
+      document.getElementById('leaderboard-modal').classList.toggle('hidden', !open);
+      if (open) {
+        renderLeaderboard();
+      }
     }
 
-    function goHome() {
-      clearInterval(speedTimer);
-      document.getElementById('exit-modal').classList.add('hidden');
-      document.getElementById('home-highscore').textContent = getHighScore();
-      showScreen('home');
-    }
-
-    /* =========================================================================
-       START GAME / RETRY MISSED
-    ========================================================================= */
-    function startGame(mode, customQueue = null) {
+    function setLeaderboardFilter(filter) {
       playSound('click');
-      clearInterval(speedTimer);
-      currentMode = mode;
-      currentIndex = 0;
-      score = 0;
-      streak = 0;
-      bestStreak = 0;
-      correctCount = 0;
-      sessionLog = [];
-      missedIds = [];
-
-      if (customQueue) {
-        activeQueue = customQueue;
-      } else if (mode === 'full') {
-        activeQueue = [...QUESTIONS];
-      } else if (mode === 'speed') {
-        // Speed run uses fast-paced MC and Boolean questions shuffled
-        const fastQs = QUESTIONS.filter(q => q.type === 'mc' || q.type === 'boolean');
-        activeQueue = shuffle(fastQs);
-      } else {
-        activeQueue = QUESTIONS.filter(q => q.station === mode);
-      }
-
-      // Setup Speed Timer if needed
-      const timerBox = document.getElementById('hud-timer-box');
-      if (mode === 'speed') {
-        timeLeft = 60;
-        timerBox.classList.remove('hidden');
-        timerBox.classList.add('flex');
-        document.getElementById('hud-timer').textContent = timeLeft + 's';
-        speedTimer = setInterval(() => {
-          timeLeft--;
-          document.getElementById('hud-timer').textContent = timeLeft + 's';
-          if (timeLeft <= 0) {
-            clearInterval(speedTimer);
-            finishGame(true);
-          }
-        }, 1000);
-      } else {
-        timerBox.classList.add('hidden');
-        timerBox.classList.remove('flex');
-      }
-
-      updateHUD();
-      showScreen('game');
-      renderQuestion();
+      leaderboardFilter = filter;
+      document.querySelectorAll('.lb-filter-btn').forEach(btn => {
+        const active = btn.dataset.lbFilter === filter;
+        btn.className = active
+          ? 'lb-filter-btn px-3 py-1.5 rounded-lg text-xs font-mono-tech font-bold bg-amber-500 text-slate-950 transition'
+          : 'lb-filter-btn px-3 py-1.5 rounded-lg text-xs font-mono-tech font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      });
+      renderLeaderboard();
     }
 
-    function retryMissedQuestions() {
-      const retryQueue = QUESTIONS.filter(q => missedIds.includes(q.id));
-      if (retryQueue.length === 0) return;
-      startGame('retry', retryQueue);
-    }
-
-    function updateHUD() {
-      document.getElementById('hud-score').textContent = score;
-      document.getElementById('hud-streak').textContent = streak;
-      const streakBox = document.getElementById('hud-streak-box');
-      streakBox.classList.toggle('streak-glow', streak >= 3);
-      streakBox.classList.toggle('border-amber-500/60', streak >= 3);
-    }
-
-    /* =========================================================================
-       RENDER CURRENT QUESTION
-    ========================================================================= */
-    function renderQuestion() {
-      answered = false;
-      matchingSelectedLeft = null;
-      matchingPairs = {};
-      multiSelected = new Set();
-
-      const q = activeQueue[currentIndex];
-      const total = activeQueue.length;
-
-      // Update Conveyor Progress
-      const pct = Math.max(4, Math.round(((currentIndex + 1) / total) * 100));
-      document.getElementById('game-station-label').textContent = currentMode === 'speed' ? '⚡ 60s SPEED RUN' : q.stationName;
-      document.getElementById('game-progress-text').textContent = `Question ${currentIndex + 1} of ${total}`;
-      document.getElementById('conveyor-fill').style.width = pct + '%';
-      document.getElementById('conveyor-bot').style.left = pct + '%';
-
-      // Re-trigger card animation
-      const card = document.getElementById('question-card');
-      card.classList.remove('animate-card', 'animate-shake');
-      void card.offsetWidth;
-      card.classList.add('animate-card');
-
-      // Badges & Spec Button
-      document.getElementById('q-badge-num').textContent = `Exam Q${q.id}`;
-      const typeLabels = {
-        matching: 'Sensor Matching',
-        cost_calc: 'BOM Cost Calculation',
-        multi_select: 'Select All That Apply',
-        dual_select: 'Control Loop Logic',
-        boolean: 'PLC Boolean True/False',
-        mc: 'Multiple Choice'
+    function formatModeLabel(mode) {
+      const map = {
+        full: 'Full Shift',
+        speed: '60s Speed Run',
+        station1: 'Station 01',
+        station2: 'Station 02',
+        station3: 'Station 03',
+        station4: 'Station 04',
+        retry: 'Missed Retry'
       };
-      document.getElementById('q-badge-type').textContent = typeLabels[q.type] || 'Question';
+      return map[mode] || 'Shift';
+    }
 
-      const specBtn = document.getElementById('btn-inline-spec');
-      if (q.showSpecBtn) {
-        specBtn.classList.remove('hidden');
-        specBtn.classList.add('inline-flex');
-      } else {
-        specBtn.classList.add('hidden');
-        specBtn.classList.remove('inline-flex');
-      }
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
 
-      // Prompt & Optional Visual
-      document.getElementById('q-title').textContent = q.prompt;
-      const visualEl = document.getElementById('q-visual');
-      if (q.showTimeline) {
-        visualEl.innerHTML = getTimelineSVG();
-        visualEl.classList.remove('hidden');
-      } else if (q.type === 'boolean') {
-        visualEl.innerHTML = `
-          <div class="my-2 p-6 rounded-xl bg-slate-950 border-2 border-emerald-500/40 text-center shadow-inner">
-            <div class="text-xs font-mono-tech uppercase text-emerald-400 tracking-widest mb-1">PLC Boolean Expression</div>
-            <div class="text-3xl sm:text-4xl font-mono-tech font-extrabold text-white tracking-wider">${q.expression}</div>
+    function renderLeaderboard() {
+      const listEl = document.getElementById('leaderboard-list');
+      if (!listEl) return;
+
+      const myUid = window.CIMLeaderboard ? window.CIMLeaderboard.getUserId() : '';
+      const filtered = leaderboardEntries.filter(entry => {
+        if (leaderboardFilter === 'all') return true;
+        if (leaderboardFilter === 'stations') return String(entry.mode || '').startsWith('station');
+        return entry.mode === leaderboardFilter;
+      });
+
+      // Sort in JavaScript memory: highest score first, then accuracy, then streak
+      filtered.sort((a, b) => (b.score - a.score) || (b.accuracy - a.accuracy) || (b.streak - a.streak));
+      const top = filtered.slice(0, 25);
+
+      if (top.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-10 space-y-2">
+            <div class="text-3xl">🏭</div>
+            <div class="text-sm font-bold text-slate-200">No scores recorded for this filter yet!</div>
+            <div class="text-xs text-slate-400">Complete a shift and post your score to claim the #1 spot.</div>
           </div>
         `;
-        visualEl.classList.remove('hidden');
-      } else {
-        visualEl.innerHTML = '';
-        visualEl.classList.add('hidden');
-      }
-
-      // Reset Feedback & Buttons
-      document.getElementById('feedback-box').classList.add('hidden');
-      document.getElementById('btn-next').classList.add('hidden');
-      const submitBtn = document.getElementById('btn-submit');
-      submitBtn.classList.toggle('hidden', q.type === 'mc' || q.type === 'boolean');
-
-      // Render Interactive Zone by Type
-      const area = document.getElementById('q-interactive-area');
-      area.innerHTML = '';
-
-      if (q.type === 'mc') {
-        renderMC(q, area);
-      } else if (q.type === 'boolean') {
-        renderBoolean(q, area);
-      } else if (q.type === 'multi_select') {
-        renderMultiSelect(q, area);
-      } else if (q.type === 'dual_select') {
-        renderDualSelect(q, area);
-      } else if (q.type === 'cost_calc') {
-        renderCostCalc(q, area);
-      } else if (q.type === 'matching') {
-        renderMatching(q, area);
-      }
-    }
-
-    /* ---------------- RENDERER: MULTIPLE CHOICE ---------------- */
-    function renderMC(q, area) {
-      const opts = q.showTimeline ? [...q.options] : shuffle(q.options);
-      const letters = ['A', 'B', 'C', 'D'];
-      area.innerHTML = `<div class="grid grid-cols-1 gap-3">` + opts.map((opt, idx) => `
-        <button data-opt="${encodeURIComponent(opt)}" onclick="handleMCAnswer(this, '${encodeURIComponent(opt)}')"
-          class="mc-btn w-full text-left flex items-start gap-3.5 p-4 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 hover:border-cyan-400/70 transition-all group">
-          <span class="flex-shrink-0 w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 group-hover:border-cyan-400 flex items-center justify-center font-mono-tech text-xs font-bold text-slate-300 group-hover:text-cyan-300">${letters[idx]}</span>
-          <span class="text-sm sm:text-base text-slate-100 font-medium leading-snug pt-0.5">${opt}</span>
-        </button>
-      `).join('') + `</div>`;
-    }
-
-    function handleMCAnswer(btn, encodedOpt) {
-      if (answered) return;
-      const chosen = decodeURIComponent(encodedOpt);
-      const q = activeQueue[currentIndex];
-      const isCorrect = chosen === q.answer;
-
-      document.querySelectorAll('.mc-btn').forEach(b => {
-        b.disabled = true;
-        const val = decodeURIComponent(b.dataset.opt);
-        if (val === q.answer) {
-          b.className = 'mc-btn w-full text-left flex items-start gap-3.5 p-4 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 transition-all';
-        } else if (b === btn && !isCorrect) {
-          b.className = 'mc-btn w-full text-left flex items-start gap-3.5 p-4 rounded-xl bg-rose-500/20 border-2 border-rose-500 transition-all';
-        } else {
-          b.classList.add('opacity-45');
-        }
-      });
-
-      finalizeAnswer(isCorrect, q);
-    }
-
-    /* ---------------- RENDERER: BOOLEAN TRUE / FALSE ---------------- */
-    function renderBoolean(q, area) {
-      area.innerHTML = `
-        <div class="grid grid-cols-2 gap-4 pt-1">
-          <button id="bool-true" onclick="handleBooleanAnswer(true)"
-            class="btn-industrial py-5 rounded-2xl bg-slate-800 hover:bg-emerald-600/25 border-2 border-slate-700 hover:border-emerald-400 font-mono-tech text-xl font-black text-emerald-400">
-            ✓ TRUE
-          </button>
-          <button id="bool-false" onclick="handleBooleanAnswer(false)"
-            class="btn-industrial py-5 rounded-2xl bg-slate-800 hover:bg-rose-600/25 border-2 border-slate-700 hover:border-rose-400 font-mono-tech text-xl font-black text-rose-400">
-            ✕ FALSE
-          </button>
-        </div>
-      `;
-    }
-
-    function handleBooleanAnswer(val) {
-      if (answered) return;
-      const q = activeQueue[currentIndex];
-      const isCorrect = val === q.answer;
-      const tBtn = document.getElementById('bool-true');
-      const fBtn = document.getElementById('bool-false');
-      tBtn.disabled = true;
-      fBtn.disabled = true;
-
-      const correctBtn = q.answer ? tBtn : fBtn;
-      const wrongBtn = q.answer ? fBtn : tBtn;
-
-      correctBtn.className = 'py-5 rounded-2xl bg-emerald-500/25 border-2 border-emerald-400 font-mono-tech text-xl font-black text-emerald-300';
-      if (!isCorrect) {
-        wrongBtn.className = 'py-5 rounded-2xl bg-rose-500/25 border-2 border-rose-500 font-mono-tech text-xl font-black text-rose-300';
-      } else {
-        wrongBtn.classList.add('opacity-40');
-      }
-
-      finalizeAnswer(isCorrect, q);
-    }
-
-    /* ---------------- RENDERER: MULTI-SELECT (Q3) ---------------- */
-    function renderMultiSelect(q, area) {
-      const opts = shuffle(q.options);
-      q._shuffledOpts = opts;
-      area.innerHTML = `<div class="space-y-2.5">` + opts.map((opt, idx) => `
-        <button id="ms-${idx}" onclick="toggleMultiOption(${idx})"
-          class="w-full text-left flex items-center gap-3.5 p-4 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition-all">
-          <div id="ms-box-${idx}" class="w-6 h-6 rounded-md border-2 border-slate-500 flex items-center justify-center text-xs font-black text-slate-950 transition"></div>
-          <span class="text-sm sm:text-base text-slate-100 font-medium">${opt.text}</span>
-        </button>
-      `).join('') + `</div>`;
-    }
-
-    function toggleMultiOption(idx) {
-      if (answered) return;
-      playSound('click');
-      const btn = document.getElementById('ms-' + idx);
-      const box = document.getElementById('ms-box-' + idx);
-      if (multiSelected.has(idx)) {
-        multiSelected.delete(idx);
-        btn.classList.remove('border-cyan-400', 'bg-cyan-500/15');
-        btn.classList.add('border-slate-700', 'bg-slate-800/80');
-        box.className = 'w-6 h-6 rounded-md border-2 border-slate-500 flex items-center justify-center text-xs font-black text-slate-950 transition';
-        box.textContent = '';
-      } else {
-        multiSelected.add(idx);
-        btn.classList.remove('border-slate-700', 'bg-slate-800/80');
-        btn.classList.add('border-cyan-400', 'bg-cyan-500/15');
-        box.className = 'w-6 h-6 rounded-md border-2 border-cyan-400 bg-cyan-400 flex items-center justify-center text-xs font-black text-slate-950 transition';
-        box.textContent = '✓';
-      }
-    }
-
-    /* ---------------- RENDERER: DUAL SELECT (Q4) ---------------- */
-    function renderDualSelect(q, area) {
-      area.innerHTML = `<div class="space-y-4">` + q.items.map(item => `
-        <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
-          <p class="text-sm sm:text-base text-slate-200 font-medium">${item.sentence}</p>
-          <select id="dual-${item.id}" class="w-full sm:w-72 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white font-semibold text-sm focus:outline-none focus:border-cyan-400">
-            <option value="">-- Select loop type --</option>
-            ${q.choices.map(c => `<option value="${c}">${c}</option>`).join('')}
-          </select>
-        </div>
-      `).join('') + `</div>`;
-    }
-
-    /* ---------------- RENDERER: BOM COST CALCULATOR (Q2) ---------------- */
-    function renderCostCalc(q, area) {
-      area.innerHTML = `
-        <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm text-amber-200 flex items-center justify-between gap-3">
-          <span>💡 Tip: Use the <strong>Spec Sheet</strong> button above or the hints below to sum each design's unit costs.</span>
-        </div>
-        <div class="space-y-3">
-          ${q.designs.map(d => `
-            <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div class="font-bold text-white text-sm sm:text-base">${d.label}</div>
-                <div class="text-xs text-slate-400 font-mono-tech mt-0.5">${d.specHint}</div>
-              </div>
-              <select id="cost-${d.id}" class="sm:w-44 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-emerald-300 font-mono-tech font-bold text-sm focus:outline-none focus:border-amber-400">
-                <option value="">Select total...</option>
-                ${q.choices.map(c => `<option value="${c}">${c}</option>`).join('')}
-              </select>
-            </div>
-          `).join('')}
-        </div>
-      `;
-    }
-
-    /* ---------------- RENDERER: INTERACTIVE MATCHING (Q1) ---------------- */
-    function renderMatching(q, area) {
-      const leftItems = q.pairs.map(p => p.left);
-      const rightItems = shuffle(q.pairs.map(p => p.right));
-      q._rightItems = rightItems;
-
-      area.innerHTML = `
-        <p class="text-xs text-cyan-300 font-mono-tech">Click a Sensor on the left, then click its matching Function on the right.</p>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="space-y-2.5" id="match-left-col">
-            ${leftItems.map((left, i) => `
-              <button id="ml-${i}" onclick="selectMatchLeft(${i}, '${encodeURIComponent(left)}')"
-                class="w-full text-left p-3.5 rounded-xl bg-slate-800/90 border-2 border-slate-700 hover:border-cyan-400 transition flex items-center justify-between gap-2">
-                <span class="font-bold text-sm text-white">${left}</span>
-                <span id="ml-badge-${i}" class="text-xs font-mono-tech px-2 py-0.5 rounded bg-slate-900 text-slate-400">Unpaired</span>
-              </button>
-            `).join('')}
-          </div>
-          <div class="space-y-2.5" id="match-right-col">
-            ${rightItems.map((right, i) => `
-              <button id="mr-${i}" onclick="selectMatchRight(${i}, '${encodeURIComponent(right)}')"
-                class="w-full text-left p-3.5 rounded-xl bg-slate-900/90 border-2 border-slate-700 hover:border-amber-400 transition">
-                <span class="text-xs sm:text-sm text-slate-200 leading-snug block">${right}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    const PAIR_COLORS = [
-      { border: 'border-cyan-400', bg: 'bg-cyan-500/15', badge: 'bg-cyan-500 text-slate-950', label: 'Pair 1' },
-      { border: 'border-amber-400', bg: 'bg-amber-500/15', badge: 'bg-amber-400 text-slate-950', label: 'Pair 2' },
-      { border: 'border-emerald-400', bg: 'bg-emerald-500/15', badge: 'bg-emerald-400 text-slate-950', label: 'Pair 3' },
-      { border: 'border-purple-400', bg: 'bg-purple-500/15', badge: 'bg-purple-400 text-slate-950', label: 'Pair 4' }
-    ];
-
-    function selectMatchLeft(idx, encodedLeft) {
-      if (answered) return;
-      playSound('click');
-      matchingSelectedLeft = { idx, text: decodeURIComponent(encodedLeft) };
-      refreshMatchingUI();
-    }
-
-    function selectMatchRight(idx, encodedRight) {
-      if (answered) return;
-      if (!matchingSelectedLeft) {
-        showToast('Select a Sensor on the left first!');
         return;
       }
-      playSound('click');
-      const rightText = decodeURIComponent(encodedRight);
 
-      // Remove any existing assignment to this right item
-      for (const k of Object.keys(matchingPairs)) {
-        if (matchingPairs[k] === rightText) delete matchingPairs[k];
-      }
-      matchingPairs[matchingSelectedLeft.text] = rightText;
-      matchingSelectedLeft = null;
-      refreshMatchingUI();
+      listEl.innerHTML = top.map((entry, idx) => {
+        const rank = idx + 1;
+        const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+        const isMe = myUid && entry.userId === myUid;
+        return `
+          <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl border ${isMe ? 'bg-cyan-500/10 border-cyan-500/50' : 'bg-slate-950/75 border-slate-800'}">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-lg ${rank <= 3 ? 'bg-amber-500/15 border border-amber-500/40 text-lg' : 'bg-slate-900 border border-slate-700 text-xs font-mono-tech text-slate-400'} flex items-center justify-center font-extrabold flex-shrink-0">
+                ${medal}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-white text-sm sm:text-base truncate">${escapeHtml(entry.name || 'Operator')}</span>
+                  ${isMe ? '<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono-tech text-[10px] font-bold uppercase">You</span>' : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 font-mono-tech mt-0.5">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${escapeHtml(formatModeLabel(entry.mode))}</span>
+                  <span>${entry.accuracy ?? 0}% acc</span>
+                  <span>🔥 ${entry.streak ?? 0}</span>
+                </div>
+              </div>
+            </div>
+            <div class="text-right flex-shrink-0">
+              <div class="text-lg sm:text-xl font-mono-tech font-black text-amber-400">${entry.score ?? 0}</div>
+              <div class="text-[10px] font-mono-tech uppercase text-slate-500">PTS</div>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
-    function refreshMatchingUI() {
-      const q = activeQueue[currentIndex];
-      const leftList = q.pairs.map(p => p.left);
+    async function submitToLeaderboard() {
+      if (scorePostedThisShift) return;
+      const input = document.getElementById('lb-name-input');
+      const btn = document.getElementById('btn-post-score');
+      const status = document.getElementById('lb-post-status');
+      const name = (input.value || '').trim();
 
-      leftList.forEach((left, i) => {
-        const el = document.getElementById('ml-' + i);
-        const badge = document.getElementById('ml-badge-' + i);
-        const isSelected = matchingSelectedLeft && matchingSelectedLeft.idx === i;
-        const isPaired = Boolean(matchingPairs[left]);
-        const c = PAIR_COLORS[i % PAIR_COLORS.length];
-
-        el.className = 'w-full text-left p-3.5 rounded-xl border-2 transition flex items-center justify-between gap-2 ' +
-          (isSelected ? 'bg-cyan-500/25 border-white ring-2 ring-cyan-400/50' :
-           isPaired ? `${c.bg} ${c.border}` : 'bg-slate-800/90 border-slate-700 hover:border-cyan-400');
-
-        if (isPaired) {
-          badge.className = `text-xs font-mono-tech font-bold px-2 py-0.5 rounded ${c.badge}`;
-          badge.textContent = c.label;
-        } else {
-          badge.className = 'text-xs font-mono-tech px-2 py-0.5 rounded bg-slate-900 text-slate-400';
-          badge.textContent = isSelected ? 'Select →' : 'Unpaired';
-        }
-      });
-
-      q._rightItems.forEach((right, j) => {
-        const el = document.getElementById('mr-' + j);
-        const pairedLeftIdx = leftList.findIndex(l => matchingPairs[l] === right);
-        if (pairedLeftIdx !== -1) {
-          const c = PAIR_COLORS[pairedLeftIdx % PAIR_COLORS.length];
-          el.className = `w-full text-left p-3.5 rounded-xl border-2 transition ${c.bg} ${c.border}`;
-        } else {
-          el.className = 'w-full text-left p-3.5 rounded-xl bg-slate-900/90 border-2 border-slate-700 hover:border-amber-400 transition';
-        }
-      });
-    }
-
-    /* =========================================================================
-       SUBMIT COMPLEX QUESTIONS (Multi-select, Dual, Cost, Matching)
-    ========================================================================= */
-    function submitCurrentQuestion() {
-      if (answered) return;
-      const q = activeQueue[currentIndex];
-      let isCorrect = false;
-
-      if (q.type === 'multi_select') {
-        if (multiSelected.size === 0) {
-          showToast('Select at least one cost before checking!');
-          return;
-        }
-        isCorrect = q._shuffledOpts.every((opt, idx) => opt.correct === multiSelected.has(idx));
-        q._shuffledOpts.forEach((opt, idx) => {
-          const btn = document.getElementById('ms-' + idx);
-          btn.disabled = true;
-          if (opt.correct) {
-            btn.className = 'w-full text-left flex items-center gap-3.5 p-4 rounded-xl bg-emerald-500/20 border-2 border-emerald-400';
-          } else if (multiSelected.has(idx)) {
-            btn.className = 'w-full text-left flex items-center gap-3.5 p-4 rounded-xl bg-rose-500/20 border-2 border-rose-500';
-          }
-        });
-      }
-      else if (q.type === 'dual_select') {
-        const vals = q.items.map(it => document.getElementById('dual-' + it.id).value);
-        if (vals.some(v => !v)) {
-          showToast('Please complete both sentences!');
-          return;
-        }
-        isCorrect = q.items.every((it, i) => {
-          const sel = document.getElementById('dual-' + it.id);
-          sel.disabled = true;
-          const ok = vals[i] === it.answer;
-          sel.classList.add(ok ? 'border-emerald-400' : 'border-rose-500', 'border-2');
-          return ok;
-        });
-      }
-      else if (q.type === 'cost_calc') {
-        const vals = q.designs.map(d => document.getElementById('cost-' + d.id).value);
-        if (vals.some(v => !v)) {
-          showToast('Please select a total cost for all 3 designs!');
-          return;
-        }
-        isCorrect = q.designs.every((d, i) => {
-          const sel = document.getElementById('cost-' + d.id);
-          sel.disabled = true;
-          const ok = vals[i] === d.answer;
-          sel.classList.add(ok ? 'border-emerald-400' : 'border-rose-500', 'border-2');
-          return ok;
-        });
-      }
-      else if (q.type === 'matching') {
-        if (Object.keys(matchingPairs).length < q.pairs.length) {
-          showToast('Pair all 4 sensors before checking!');
-          return;
-        }
-        isCorrect = q.pairs.every(p => matchingPairs[p.left] === p.right);
+      if (!name) {
+        showToast('Enter your name or initials first!');
+        input.focus();
+        return;
       }
 
-      document.getElementById('btn-submit').classList.add('hidden');
-      finalizeAnswer(isCorrect, q);
-    }
-
-    /* =========================================================================
-       FINALIZE ANSWER, SCORING & FEEDBACK
-    ========================================================================= */
-    function finalizeAnswer(isCorrect, q) {
-      answered = true;
-      if (isCorrect) {
-        streak++;
-        if (streak > bestStreak) bestStreak = streak;
-        const mult = Math.min(4, 1 + Math.floor((streak - 1) / 3));
-        score += 100 * mult;
-        correctCount++;
-        playSound('correct');
-      } else {
-        streak = 0;
-        missedIds.push(q.id);
-        playSound('wrong');
-        document.getElementById('question-card').classList.add('animate-shake');
-      }
-
-      sessionLog.push({ id: q.id, prompt: q.prompt, correct: isCorrect, explanation: q.explanation });
-      updateHUD();
-
-      // Show Feedback Banner
-      const fb = document.getElementById('feedback-box');
-      const icon = document.getElementById('feedback-icon');
-      const title = document.getElementById('feedback-title');
-      const explain = document.getElementById('feedback-explain');
-
-      fb.classList.remove('hidden', 'bg-emerald-500/15', 'border-emerald-500/50', 'bg-rose-500/15', 'border-rose-500/50');
-      if (isCorrect) {
-        fb.classList.add('bg-emerald-500/15', 'border-emerald-500/50');
-        icon.textContent = '✅';
-        title.textContent = streak >= 3 ? `Correct! 🔥 ${streak}x Streak Bonus!` : 'Correct — Quality Check Passed!';
-        title.className = 'font-extrabold text-base text-emerald-300';
-      } else {
-        fb.classList.add('bg-rose-500/15', 'border-rose-500/50');
-        icon.textContent = '⚠️';
-        title.textContent = 'Not Quite — Defect Detected!';
-        title.className = 'font-extrabold text-base text-rose-300';
-      }
-      explain.textContent = q.explanation;
-
-      const nextBtn = document.getElementById('btn-next');
-      nextBtn.textContent = (currentIndex + 1 >= activeQueue.length) ? 'View Quality Report 🏆' : 'Next Question →';
-      nextBtn.classList.remove('hidden');
-    }
-
-    function nextQuestion() {
-      playSound('click');
-      currentIndex++;
-      if (currentIndex >= activeQueue.length) {
-        finishGame(false);
-      } else {
-        renderQuestion();
-      }
-    }
-
-    /* =========================================================================
-       FINISH GAME & QUALITY CONTROL REPORT
-    ========================================================================= */
-    function finishGame(timedOut) {
-      clearInterval(speedTimer);
-      playSound('finish');
-      saveHighScore(score);
+      lastOperatorName = name;
+      btn.disabled = true;
+      btn.textContent = 'Posting...';
 
       const attempted = sessionLog.length;
       const pct = attempted > 0 ? Math.round((correctCount / attempted) * 100) : 0;
 
-      document.getElementById('res-accuracy').textContent = pct + '%';
-      document.getElementById('res-correct').textContent = `${correctCount}/${attempted}`;
-      document.getElementById('res-score').textContent = score;
-      document.getElementById('res-streak').textContent = bestStreak;
+      const entry = {
+        name,
+        score,
+        accuracy: pct,
+        correct: correctCount,
+        total: attempted,
+        streak: bestStreak,
+        mode: currentMode,
+        createdAt: Date.now()
+      };
 
-      let badge = '🏆', headline = 'Master Manufacturing Engineer!', sub = 'Outstanding precision on the factory floor!';
-      if (timedOut) {
-        badge = '⏱️'; headline = 'Time’s Up — Speed Run Complete!'; sub = `You cleared ${correctCount} questions in 60 seconds.`;
-      } else if (pct >= 90) {
-        badge = '🏆'; headline = 'Six Sigma Certified!'; sub = 'You are 100% ready to crush the CIM Fall Final 2026.';
-      } else if (pct >= 75) {
-        badge = '⚙️'; headline = 'Solid Production Shift!'; sub = 'Great grasp of CIM concepts—review your missed items to hit 100%.';
-      } else {
-        badge = '🔧'; headline = 'Calibration Needed!'; sub = 'Use the Retry Missed button below to sharpen your weak stations.';
+      try {
+        if (window.CIMLeaderboard) {
+          await window.CIMLeaderboard.submitScore(entry);
+        } else {
+          leaderboardEntries.push({ ...entry, userId: 'local' });
+        }
+        scorePostedThisShift = true;
+        playSound('correct');
+        status.textContent = 'Posted ✓';
+        status.className = 'text-xs font-mono-tech text-emerald-400 font-bold';
+        document.getElementById('lb-form-row').classList.add('hidden');
+        showToast('Score posted to Factory Leaderboard!');
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Post Score ✓';
+        showToast('Could not post score. Please try again.');
       }
+    }
 
-      document.getElementById('result-badge').textContent = badge;
-      document.getElementById('result-headline').textContent = headline;
-      document.getElementById('result-subtext').textContent = sub;
-
-      const retryBtn = document.getElementById('btn-retry-missed');
-      if (missedIds.length > 0) {
-        document.getElementById('missed-count').textContent = missedIds.length;
-        retryBtn.classList.remove('hidden');
-      } else {
-        retryBtn.classList.add('hidden');
+    // Hook called by Firebase module whenever live leaderboard updates
+    window.onLeaderboardDataUpdate = function (entries, uid, isLive) {
+      leaderboardEntries = entries;
+      const topScore = entries.reduce((max, e) => Math.max(max, Number(e.score) || 0), 0);
+      if (topScore > sessionHighScore) {
+        saveHighScore(topScore);
       }
+      const idEl = document.getElementById('lb-operator-id');
+      if (idEl && uid) idEl.textContent = uid;
+      const syncEl = document.getElementById('lb-sync-badge');
+      if (syncEl) {
+        syncEl.textContent = isLive ? '● Live Cloud Rankings' : '● Session Rankings';
+        syncEl.className = isLive ? 'text-emerald-400' : 'text-amber-400';
+      }
+      if (!document.getElementById('leaderboard-modal').classList.contains('hidden')) {
+        renderLeaderboard();
+      }
+    };
 
+    function confirmReturnHome() {
+// ... existing code ... -->
       // Populate Inspection Log
       const logEl = document.getElementById('results-log');
       logEl.innerHTML = sessionLog.map(item => `
@@ -1549,6 +1175,26 @@
         </div>
       `).join('');
 
+      // Reset Leaderboard Submission Form for this shift
+      scorePostedThisShift = false;
+      const postBox = document.getElementById('leaderboard-submit-box');
+      const formRow = document.getElementById('lb-form-row');
+      const nameInput = document.getElementById('lb-name-input');
+      const postBtn = document.getElementById('btn-post-score');
+      const postStatus = document.getElementById('lb-post-status');
+
+      if (score > 0) {
+        postBox.classList.remove('hidden');
+        formRow.classList.remove('hidden');
+        nameInput.value = lastOperatorName;
+        postBtn.disabled = false;
+        postBtn.textContent = 'Post Score ✓';
+        postStatus.textContent = formatModeLabel(currentMode);
+        postStatus.className = 'text-xs font-mono-tech text-slate-400';
+      } else {
+        postBox.classList.add('hidden');
+      }
+
       showScreen('results');
     }
 
@@ -1556,6 +1202,90 @@
     window.onload = function () {
       document.getElementById('home-highscore').textContent = getHighScore();
     };
+  </script>
+
+  <!-- Live Leaderboard Storage Module -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    let db = null;
+    let currentUser = null;
+    let localEntries = [];
+    let localUid = 'operator-' + Math.random().toString(36).slice(2, 10);
+
+    async function initLeaderboardService() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          throw new Error('No cloud config available');
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        const auth = getAuth(app);
+
+        // Authenticate FIRST before any Firestore queries
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (!currentUser) return;
+
+        // Subscribe to public leaderboard collection (no complex queries; sort/filter in JS)
+        const lbCol = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+        onSnapshot(
+          lbCol,
+          (snapshot) => {
+            const entries = [];
+            snapshot.forEach((docSnap) => {
+              entries.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            if (window.onLeaderboardDataUpdate) {
+              window.onLeaderboardDataUpdate(entries, currentUser.uid, true);
+            }
+          },
+          (error) => {
+            console.error('Leaderboard listener error:', error);
+            if (window.onLeaderboardDataUpdate) {
+              window.onLeaderboardDataUpdate(localEntries, currentUser?.uid || localUid, false);
+            }
+          }
+        );
+      } catch (err) {
+        // Graceful in-memory fallback when run outside cloud environment
+        if (window.onLeaderboardDataUpdate) {
+          window.onLeaderboardDataUpdate(localEntries, localUid, false);
+        }
+      }
+    }
+
+    window.CIMLeaderboard = {
+      getUserId() {
+        return currentUser?.uid || localUid;
+      },
+      async submitScore(entry) {
+        if (db && currentUser) {
+          const lbCol = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+          await addDoc(lbCol, {
+            ...entry,
+            userId: currentUser.uid
+          });
+        } else {
+          localEntries.push({ ...entry, userId: localUid });
+          if (window.onLeaderboardDataUpdate) {
+            window.onLeaderboardDataUpdate([...localEntries], localUid, false);
+          }
+        }
+      }
+    };
+
+    initLeaderboardService();
   </script>
 </body>
 </html>
